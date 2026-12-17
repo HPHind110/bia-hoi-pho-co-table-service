@@ -1,0 +1,9 @@
+{
+  "name": "pttkht-b3-integration-tests",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

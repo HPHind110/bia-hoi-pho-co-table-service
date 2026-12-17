@@ -1,0 +1,13 @@
+OS: Windows-11-10.0.26300-SP0 | CPU: Intel64 Family 6 Model 154 Stepping 3, GenuineIntel (12 logical cores) | RAM: 15.7 GB
+Python: 3.13.17 | FastAPI: 0.168.1 | Uvicorn: 0.58.0 | SQLite: 3.50.4
+
+[Bài đo 1 — Tải đọc/polling 30 client đồng thời (20 vòng)]
+Máy chủ: http://127.0.0.1:8000 | Số client: 30 | Yêu cầu thành công: 1200 | Lỗi: 0 | Tổng thời gian: 7.87s
+Độ trễ (ms): Trung bình 44.7 | Trung vị 42.4 | p95 77.2 | p99 108.3 | Lớn nhất 164.4
+Tỷ lệ yêu cầu <= 2.000 ms (NFR-01): 100.00%
+
+[Bài đo 2 — Tải hỗn hợp 30 client đồng thời (15 luồng ghi toàn quy trình + 15 luồng polling)]
+Tổng yêu cầu: 456 (Ghi: 165, Đọc: 291) | Lỗi: 0 | Tổng thời gian: 3.50s
+Thao tác GHI (ms): Trung bình 226.6 | p95 529.2 | Lớn nhất 1348.4 | <=2s: 100.00%
+Thao tác ĐỌC (ms): Trung bình 121.3 | p95 230.3 | Lớn nhất 328.9 | <=2s: 100.00%
+Tổng hợp 30 client (ms): Trung bình 159.4 | p95 345.2 | Lớn nhất 1348.4 | <=2s: 100.00%

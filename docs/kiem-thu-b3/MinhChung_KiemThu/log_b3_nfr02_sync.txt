@@ -1,0 +1,26 @@
+OS: Windows-11-10.0.26300-SP0 | CPU: Intel64 Family 6 Model 154 Stepping 3, GenuineIntel (12 logical cores) | RAM: 15.7 GB
+Python: 3.13.17 | FastAPI: 0.168.1 | Uvicorn: 0.58.0 | SQLite: 3.50.4
+
+[Đo độ trễ đồng bộ trạng thái liên vai trò qua HTTP API với chu kỳ polling 2.0 giây (15 mẫu)]
+  01. Vòng 1: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1828.2 ms
+  02. Vòng 1: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1350.6 ms
+  03. Vòng 1: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :   289.8 ms
+  04. Vòng 2: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1426.8 ms
+  05. Vòng 2: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1665.0 ms
+  06. Vòng 2: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :  1916.7 ms
+  07. Vòng 3: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1367.2 ms
+  08. Vòng 3: Bếp báo READY -> Phục vụ thấy trạng thái READY           :   308.5 ms
+  09. Vòng 3: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :   577.6 ms
+  10. Vòng 4: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1272.0 ms
+  11. Vòng 4: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1100.2 ms
+  12. Vòng 4: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :  1115.1 ms
+  13. Vòng 5: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1658.4 ms
+  14. Vòng 5: Bếp báo READY -> Phục vụ thấy trạng thái READY           :   513.7 ms
+  15. Vòng 5: Thu ngân lập hóa đơn -> Phục vụ thấy WAITING_PAYMENT     :   676.5 ms
+Tổng hợp (ms): Nhỏ nhất 289.8 | Trung bình 1137.7 | Trung vị 1272.0 | p95 1828.2 | Lớn nhất 1916.7
+Tỷ lệ đồng bộ <= 3.000 ms (NFR-02): 100.00%
+
+[Đo đồng bộ thực tế giữa các tab trình duyệt Chrome (Playwright + Polling 2 giây)]
+  1. Phục vụ gọi món (Mobile) -> Bếp & Quầy bar tự động nhận phiếu: 1436 ms
+  2. Bếp bấm Đã xong (READY) -> Phục vụ (Mobile) tự động thấy món: 2343 ms
+  3. Thu ngân thanh toán -> Phục vụ (Mobile) tự động thấy bàn Đang dọn (CLEANING): 2060 ms

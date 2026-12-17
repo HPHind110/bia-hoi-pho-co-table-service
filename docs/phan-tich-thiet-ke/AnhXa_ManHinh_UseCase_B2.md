@@ -1,0 +1,34 @@
+# Bảng Truy Vết & Ánh Xạ Giao Diện B2 ↔ API Contract A2/B1 (Gửi B3 & Báo Cáo)
+
+> **Phụ trách:** **B2 – Frontend** (`React 18 + Vite 6 + HashRouter`)  
+> **Nguồn chuẩn đối chiếu:** `A - Phân tích và thiết kế/API_Contract.md` & `B1 - Backend/HuongDan_KetNoi_API.md` (22 endpoint, JSON `snake_case`, polling 2 giây theo `NFR-02`).
+
+---
+
+## 1. Bảng Ánh Xạ Xuyên Suốt: Yêu Cầu → Use Case → Màn Hình React → Endpoint B1 → Kiểm Thử
+
+| Mã FR / QT | Mã Use Case | Màn hình & Route (`HashRouter`) | Tệp Component (`frontend/src/`) | Endpoint B1 (`apiClient.js`) | Xử lý ngoại lệ theo `error_code` B1 | Mã Test (`mvpFlows.test.js`) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| `FR-01`, `QT-09` | **UC-01** Đăng nhập | `SCR-01` Đăng nhập (`#/login`) | `pages/LoginPage.jsx`<br>`context/AuthContext.jsx` | `POST /api/auth/login` | • Trống TK/MK → Báo lỗi nhập liệu<br>• `401 AUTH_INVALID_CREDENTIALS` → Báo sai TK/MK<br>• `403 AUTH_ACCOUNT_LOCKED` → Báo khóa liên hệ Quản lý<br>• Chặn URL trái vai trò (`ProtectedRoute.jsx`) | `TC-B2-01` (**PASS**) |
+| `FR-01`, `QT-09` | **UC-02** Đăng xuất | Thanh điều hướng (`AppShell`) | `components/AppShell.jsx` | `POST /api/auth/logout` | • Phiên đã hết hạn (`401`) vẫn xóa `sessionStorage` và về `#/login` | `TC-B2-01` (**PASS**) |
+| `FR-02`, `QT-09` | **UC-03** Quản lý tài khoản & phân quyền | `SCR-02` Tài khoản (`#/accounts`) | `pages/AccountsPage.jsx` | `GET /api/users`<br>`POST /api/users`<br>`PATCH /api/users/{id}` | • `400 VALIDATION_ERROR` (mật khẩu `< 6` ký tự, thiếu trường)<br>• `409 USERNAME_TAKEN` (trùng username)<br>• `409 USER_SELF_LOCK` (chặn tự khóa/hạ quyền chính mình)<br>• `403 AUTH_ACCOUNT_LOCKED` (tự đẩy ra login nếu bị khóa giữa phiên) | `TC-B2-02` (**PASS**) |
+| `FR-03`, `QT-01` | **UC-04** Xem sơ đồ & trạng thái bàn | `SCR-03` Sơ đồ 25 bàn (`#/tables`) | `pages/FloorMapPage.jsx` | `GET /api/tables?area=&status=` | • Lọc `Tầng 1` (15 bàn) / `Tầng 2` (10 bàn) & 4 trạng thái (`AVAILABLE`, `OCCUPIED`, `WAITING_PAYMENT`, `CLEANING`)<br>• Polling 2s; xem nhanh đơn (`GET /api/orders/{id}`); báo trống khi lọc không có kết quả | `TC-B2-03` (**PASS**) |
+| `FR-04`, `QT-01`, `QT-02` | **UC-05** Mở bàn tiếp nhận khách | Modal Mở bàn trên `#/tables` | `pages/FloorMapPage.jsx` | `POST /api/tables/{id}/open` | • `400 VALIDATION_ERROR` (`guest_count <= 0`)<br>• `409 QT01_TABLE_OCCUPIED` (bàn vừa bị mở) → Báo lỗi & tải lại sơ đồ | `TC-B2-03` (**PASS**) |
+| `FR-05`, `QT-01`, `QT-05` | **UC-06** Chuyển bàn và gộp bàn | Modal Chuyển / Gộp trên `#/tables` | `pages/FloorMapPage.jsx` | `POST /api/tables/transfer`<br>`POST /api/tables/merge` | • Chỉ liệt kê bàn đích đúng trạng thái (`AVAILABLE` khi chuyển, `OCCUPIED` khi gộp)<br>• `409 QT05_TRANSFER_INVALID` → Báo lỗi & tải lại sơ đồ | `TC-B2-03` (**PASS**) |
+| `FR-07`, `FR-09`, `QT-02`, `QT-04`, `QT-07`, `QT-10` | **UC-07** Gọi món & gọi thêm | `SCR-04` Chi tiết đơn (`#/orders/:orderId`) | `pages/TableOrderPage.jsx` | `GET /api/menu`<br>`GET /api/orders/{id}`<br>`POST /api/orders/{id}/items` | • Khóa nút chọn món `is_available = false` (`QT-10`)<br>• `409 QT10_MENU_UNAVAILABLE` (món vừa hết giữa chừng) → Tải lại thực đơn<br>• `409 QT02_ORDER_LOCKED` (đơn đã chốt)<br>• `400 VALIDATION_ERROR` (`quantity <= 0`) | `TC-B2-04` (**PASS**) |
+| `FR-08`, `QT-03` | **UC-08** Điều chỉnh & hủy món | `SCR-04` Chi tiết đơn & `SCR-05` Hủy ngoại lệ (`#/cancel-approvals`) | `pages/TableOrderPage.jsx`<br>`pages/CancelApprovalsPage.jsx` | `PATCH /api/order-items/{id}`<br>`POST /api/order-items/{id}/cancel` | • Phục vụ chỉ sửa/hủy `PENDING`; hủy `PREPARING`/`READY` bị chặn `403 QT03_APPROVAL_REQUIRED`<br>• Quản lý hủy `PREPARING`/`READY` bắt buộc nhập lý do (`400 VALIDATION_ERROR`)<br>• `409 QT03_ITEM_LOCKED` khi món đã `SERVED` hoặc đơn đã chốt | `TC-B2-04` (**PASS**) |
+| `FR-10`, `QT-04` | **UC-09** Tiếp nhận phiếu & chế biến | `SCR-06` Hàng đợi Bếp/Quầy (`#/kitchen-bar`) | `pages/KitchenBarPage.jsx` | `GET /api/kitchen/items?category=`<br>`PATCH /api/order-items/{id}/status` | • `kitchen_demo` mặc định lọc `FOOD`, `bar_demo` mặc định lọc `DRINK`; polling 2s<br>• `409 QT04_INVALID_TRANSITION` (chặn nhảy/lùi trạng thái hoặc món vừa bị hủy) → Tải lại hàng đợi | `TC-B2-04` (**PASS**) |
+| `FR-11`, `QT-06` | **UC-10** Xác nhận phục vụ món | `SCR-07` Món xong chờ bưng (`#/ready-items`) & `SCR-04` | `pages/ReadyItemsPage.jsx`<br>`pages/TableOrderPage.jsx` | `PATCH /api/order-items/{id}/serve` | • Tổng hợp món `READY` từ các bàn `OCCUPIED` (đúng API Contract mục 5)<br>• `409 QT04_INVALID_TRANSITION` nếu món chưa `READY` | `TC-B2-04` (**PASS**) |
+| `FR-12`, `QT-10` | **UC-11** Báo tạm hết / mở bán | `SCR-08` Tình trạng món (`#/menu-availability`) | `pages/MenuAvailabilityPage.jsx` | `PATCH /api/menu/{id}/availability` | • Gạt công tắc `is_available` (`true`/`false`), khóa gọi mới tức thời tại `UC-07`<br>• `404 NOT_FOUND` → Tải lại thực đơn | `TC-B2-04` (**PASS**) |
+| `FR-13`, `QT-06`, `QT-07` | **UC-12** Kiểm tra đơn & lập hóa đơn | `SCR-09` Hóa đơn & Thanh toán (`#/billing`) | `pages/BillingPage.jsx`<br>`components/InvoicePrintModal.jsx` | `POST /api/orders/{id}/invoice`<br>`GET /api/invoices/{id}` | • Xem/In phiếu tạm tính (`3a`)<br>• `409 QT06_INVOICE_BLOCKED` (còn món chưa `SERVED`/`CANCELLED` hoặc đã lập HĐ)<br>• `400 VALIDATION_ERROR` (giảm giá âm hoặc `> subtotal_served`) | `TC-B2-04` (**PASS**) |
+| `FR-14`, `QT-01`, `QT-08` | **UC-13** Thanh toán & xuất hóa đơn | `SCR-09` Hóa đơn & Thanh toán (`#/billing`) | `pages/BillingPage.jsx`<br>`components/InvoicePrintModal.jsx` | `POST /api/invoices/{id}/pay` | • `409 QT08_PAYMENT_MISMATCH` (`amount !== total_amount`)<br>• `409 QT08_ALREADY_PAID` (chống thu trùng)<br>• Thành công → Mở phiếu in hóa đơn chính thức & chuyển bàn sang `CLEANING` | `TC-B2-04` (**PASS**) |
+| `FR-06`, `QT-01`, `QT-08` | **UC-14** Xác nhận dọn bàn | Nút Dọn bàn trên `#/tables` | `pages/FloorMapPage.jsx` | `PATCH /api/tables/{id}/clean` | • Chỉ hiển thị cho `WAITER` trên bàn `CLEANING`<br>• `409 QT01_TABLE_NOT_CLEANING` → Tải lại sơ đồ bàn | `TC-B2-04` (**PASS**) |
+
+---
+
+## 2. Xác Nhận Khớp Ma Trận Phân Quyền (`API_Contract.md` Mục 3)
+
+- **WAITER (`waiter_demo`, `waiter_demo2`):** Sơ đồ bàn, Mở bàn, Chuyển/Gộp bàn, Gọi món/Gọi thêm, Sửa SL & Hủy `PENDING`, Món xong chờ bưng (`READY` → `SERVED`), Dọn bàn (`CLEANING` → `AVAILABLE`).
+- **KITCHEN (`kitchen_demo` lọc `FOOD`, `bar_demo` lọc `DRINK`):** Hàng đợi chế biến (`PENDING` → `PREPARING` → `READY`), Báo tạm hết / mở bán món.
+- **CASHIER (`cashier_demo`):** Sơ đồ bàn, Chuyển/Gộp bàn, Kiểm tra đơn, Xem/In phiếu tạm tính, Lập hóa đơn (`WAITING_PAYMENT`), Ghi nhận thanh toán (`CASH`/`TRANSFER`) & Xuất/In hóa đơn.
+- **MANAGER (`manager_demo`):** Quản lý tài khoản & phân quyền (`UC-03`), Xem sơ đồ bàn & đơn & hóa đơn, Hủy món ngoại lệ (`PREPARING`/`READY` kèm lý do bắt buộc — `UC-08`), Báo tạm hết / mở bán món (`UC-11`).

@@ -1,0 +1,16 @@
+﻿
+> bia-hoi-pho-co-frontend@1.0.0 test
+> node --test tests/mvpFlows.test.js
+
+✔ TC-B2-01 (UC-01, UC-02, QT-09): Đăng nhập 4 vai trò chuẩn B1, bắt lỗi sai MK & Đăng xuất (169.8358ms)
+✔ TC-B2-02 (UC-03, QT-09): Quản lý tạo/khóa tài khoản, bắt lỗi trùng username & chặn truy cập trái quyền (279.5899ms)
+✔ TC-B2-03 (UC-04, UC-05, UC-06, QT-01, QT-05): Sơ đồ 25 bàn, Mở bàn, Chuyển bàn & Gộp bàn (414.9205ms)
+✔ TC-B2-04 (UC-07..UC-14, QT-02..QT-10): Luồng xuyên suốt từ Mở bàn -> Gọi món -> Bếp/Quầy -> Phục vụ -> Hóa đơn -> Thanh toán -> Dọn bàn (885.05ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1906.9472

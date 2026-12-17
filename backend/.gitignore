@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+test_results.json
+*.db
+*.db-wal
+*.db-shm

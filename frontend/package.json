@@ -1,0 +1,23 @@
+{
+  "name": "bia-hoi-pho-co-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "B2 Frontend - Hệ thống thông tin quản lý phục vụ bàn tại Nhà hàng Bia Hơi Phố Cổ (MVP UC-01..UC-14)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test": "node --test tests/mvpFlows.test.js"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.3"
+  }
+}

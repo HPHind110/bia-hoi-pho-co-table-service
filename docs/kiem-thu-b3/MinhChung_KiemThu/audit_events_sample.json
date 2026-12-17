@@ -1,0 +1,272 @@
+[
+  {
+    "id": 150,
+    "actor_id": 2,
+    "action": "TABLE_CLEAN",
+    "entity_type": "table",
+    "entity_id": 1,
+    "detail": {
+      "status": {
+        "before": "CLEANING",
+        "after": "AVAILABLE"
+      }
+    },
+    "created_at": "2026-12-17T10:37:48Z"
+  },
+  {
+    "id": 149,
+    "actor_id": 6,
+    "action": "PAYMENT_CONFIRM",
+    "entity_type": "invoice",
+    "entity_id": 12,
+    "detail": {
+      "method": "CASH",
+      "amount": 0,
+      "order_id": 13,
+      "invoice_status": {
+        "before": "UNPAID",
+        "after": "PAID"
+      },
+      "order_status": {
+        "before": "CHECKOUT",
+        "after": "PAID"
+      },
+      "table_status": {
+        "before": "WAITING_PAYMENT",
+        "after": "CLEANING"
+      }
+    },
+    "created_at": "2026-12-17T10:37:48Z"
+  },
+  {
+    "id": 148,
+    "actor_id": 6,
+    "action": "INVOICE_CREATE",
+    "entity_type": "invoice",
+    "entity_id": 12,
+    "detail": {
+      "order_id": 13,
+      "subtotal": 0,
+      "discount_amount": 0,
+      "total_amount": 0,
+      "order_status": {
+        "before": "OPEN",
+        "after": "CHECKOUT"
+      },
+      "table_status": {
+        "before": "OCCUPIED",
+        "after": "WAITING_PAYMENT"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 147,
+    "actor_id": 2,
+    "action": "TABLE_OPEN",
+    "entity_type": "order",
+    "entity_id": 13,
+    "detail": {
+      "table_id": 1,
+      "table_status": {
+        "before": "AVAILABLE",
+        "after": "OCCUPIED"
+      },
+      "guest_count": 3,
+      "note": null
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 146,
+    "actor_id": 2,
+    "action": "TABLE_CLEAN",
+    "entity_type": "table",
+    "entity_id": 1,
+    "detail": {
+      "status": {
+        "before": "CLEANING",
+        "after": "AVAILABLE"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 145,
+    "actor_id": 6,
+    "action": "PAYMENT_CONFIRM",
+    "entity_type": "invoice",
+    "entity_id": 11,
+    "detail": {
+      "method": "CASH",
+      "amount": 0,
+      "order_id": 12,
+      "invoice_status": {
+        "before": "UNPAID",
+        "after": "PAID"
+      },
+      "order_status": {
+        "before": "CHECKOUT",
+        "after": "PAID"
+      },
+      "table_status": {
+        "before": "WAITING_PAYMENT",
+        "after": "CLEANING"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 144,
+    "actor_id": 6,
+    "action": "INVOICE_CREATE",
+    "entity_type": "invoice",
+    "entity_id": 11,
+    "detail": {
+      "order_id": 12,
+      "subtotal": 0,
+      "discount_amount": 0,
+      "total_amount": 0,
+      "order_status": {
+        "before": "OPEN",
+        "after": "CHECKOUT"
+      },
+      "table_status": {
+        "before": "OCCUPIED",
+        "after": "WAITING_PAYMENT"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 143,
+    "actor_id": 2,
+    "action": "TABLE_OPEN",
+    "entity_type": "order",
+    "entity_id": 12,
+    "detail": {
+      "table_id": 1,
+      "table_status": {
+        "before": "AVAILABLE",
+        "after": "OCCUPIED"
+      },
+      "guest_count": 2,
+      "note": null
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 142,
+    "actor_id": 6,
+    "action": "LOGIN",
+    "entity_type": "user",
+    "entity_id": 6,
+    "detail": {
+      "username": "cashier_demo"
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 141,
+    "actor_id": 2,
+    "action": "LOGIN",
+    "entity_type": "user",
+    "entity_id": 2,
+    "detail": {
+      "username": "waiter_demo"
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 140,
+    "actor_id": 2,
+    "action": "TABLE_CLEAN",
+    "entity_type": "table",
+    "entity_id": 1,
+    "detail": {
+      "status": {
+        "before": "CLEANING",
+        "after": "AVAILABLE"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 139,
+    "actor_id": 6,
+    "action": "PAYMENT_CONFIRM",
+    "entity_type": "invoice",
+    "entity_id": 10,
+    "detail": {
+      "method": "CASH",
+      "amount": 0,
+      "order_id": 11,
+      "invoice_status": {
+        "before": "UNPAID",
+        "after": "PAID"
+      },
+      "order_status": {
+        "before": "CHECKOUT",
+        "after": "PAID"
+      },
+      "table_status": {
+        "before": "WAITING_PAYMENT",
+        "after": "CLEANING"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 138,
+    "actor_id": 6,
+    "action": "INVOICE_CREATE",
+    "entity_type": "invoice",
+    "entity_id": 10,
+    "detail": {
+      "order_id": 11,
+      "subtotal": 0,
+      "discount_amount": 0,
+      "total_amount": 0,
+      "order_status": {
+        "before": "OPEN",
+        "after": "CHECKOUT"
+      },
+      "table_status": {
+        "before": "OCCUPIED",
+        "after": "WAITING_PAYMENT"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 137,
+    "actor_id": 2,
+    "action": "TABLE_OPEN",
+    "entity_type": "order",
+    "entity_id": 11,
+    "detail": {
+      "table_id": 1,
+      "table_status": {
+        "before": "AVAILABLE",
+        "after": "OCCUPIED"
+      },
+      "guest_count": 1,
+      "note": null
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  },
+  {
+    "id": 136,
+    "actor_id": 2,
+    "action": "TABLE_CLEAN",
+    "entity_type": "table",
+    "entity_id": 1,
+    "detail": {
+      "status": {
+        "before": "CLEANING",
+        "after": "AVAILABLE"
+      }
+    },
+    "created_at": "2026-12-17T10:37:47Z"
+  }
+]

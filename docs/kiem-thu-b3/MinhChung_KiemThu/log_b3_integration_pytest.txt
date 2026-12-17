@@ -1,0 +1,25 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- C:\dev\coursework\mi3120-pttkht-btl\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\dev\coursework\mi3120-pttkht-btl\integration_tests
+plugins: anyio-4.16.0
+collecting ... collected 15 items
+
+test_b3_integration.py::test_it00_spa_hosting_and_cors PASSED            [  6%]
+test_b3_integration.py::test_it01_auth_and_session_lifecycle PASSED      [ 13%]
+test_b3_integration.py::test_it02_user_mgmt_and_live_lock PASSED         [ 20%]
+test_b3_integration.py::test_it03_tables_and_filters PASSED              [ 26%]
+test_b3_integration.py::test_it04_open_table_and_concurrency PASSED      [ 33%]
+test_b3_integration.py::test_it05_transfer_merge_and_rollback PASSED     [ 40%]
+test_b3_integration.py::test_it06_order_batches_price_lock_and_unavailable PASSED [ 46%]
+test_b3_integration.py::test_it07_adjust_and_exception_cancel PASSED     [ 53%]
+test_b3_integration.py::test_it08_kitchen_routing_and_transitions PASSED [ 60%]
+test_b3_integration.py::test_it09_serve_item PASSED                      [ 66%]
+test_b3_integration.py::test_it10_menu_availability PASSED               [ 73%]
+test_b3_integration.py::test_it11_invoice_rules PASSED                   [ 80%]
+test_b3_integration.py::test_it12_payment_concurrency_and_zero_invoice PASSED [ 86%]
+test_b3_integration.py::test_it13_clean_table_and_reopen PASSED          [ 93%]
+test_b3_integration.py::test_it14_sqlite_invariants_and_audit_trail PASSED [100%]
+
+- generated xml file: C:\dev\coursework\mi3120-pttkht-btl\b3_deliverables\MinhChung_KiemThu\junit_b3_integration.xml -
+============================= 15 passed in 23.86s =============================

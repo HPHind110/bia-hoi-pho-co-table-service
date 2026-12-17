@@ -1,0 +1,25 @@
+# Python
+.venv/
+.docvenv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Data
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+test_results*.json
+
+# Node.js
+node_modules/
+.vite/
+*.log
+
+# OS / IDE
+desktop.ini
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

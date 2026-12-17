@@ -1,0 +1,68 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- C:\dev\coursework\mi3120-pttkht-btl\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\dev\coursework\mi3120-pttkht-btl\backend
+plugins: anyio-4.16.0
+collecting ... collected 52 items
+
+tests/test_luong_xuyen_suot.py::test_luong_mo_ban_den_don_ban PASSED     [  1%]
+tests/test_luong_xuyen_suot.py::test_quy_uoc_envelope_va_loi PASSED      [  3%]
+tests/test_luong_xuyen_suot.py::test_ma_tran_quyen PASSED                [  5%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_login_dung PASSED   [  7%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_login_sai_mat_khau PASSED [  9%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_login_tai_khoan_khoa PASSED [ 11%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_logout_huy_token PASSED [ 13%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_thieu_token_va_token_gia PASSED [ 15%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc01_mat_khau_duoc_bam_co_salt PASSED [ 17%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc02_tao_sua_khoa_tai_khoan PASSED [ 19%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc02_trung_ten_dang_nhap PASSED [ 21%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc02_du_lieu_sai PASSED  [ 23%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc02_sai_quyen PASSED    [ 25%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc02_ql_khong_tu_khoa PASSED [ 26%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc03_loc_khu_vuc_trang_thai PASSED [ 28%]
+tests/test_tc01_tc03_auth_users_tables.py::test_tc03_trang_thai_sai_va_sai_quyen PASSED [ 30%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc04_mo_ban_trong PASSED [ 32%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc04_mo_ban_dang_phuc_vu PASSED [ 34%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc04_so_khach_sai PASSED [ 36%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc04_hai_yeu_cau_dong_thoi PASSED [ 38%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc04_sai_quyen PASSED  [ 40%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc05_chuyen_ban PASSED [ 42%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc05_chuyen_ban_sai PASSED [ 44%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc05_gop_ban PASSED    [ 46%]
+tests/test_tc04_tc05_open_transfer_merge.py::test_tc05_gop_ban_sai_trang_thai_va_rollback PASSED [ 48%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc06_hai_batch_va_gia_co_dinh PASSED [ 50%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc06_mon_het_chan_ca_batch PASSED [ 51%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc06_so_luong_sai PASSED     [ 53%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc06_don_checkout_khong_goi_them PASSED [ 55%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc06_khong_nhan_unit_price_tu_client PASSED [ 57%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc07_sua_va_huy_pending PASSED [ 59%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc07_pv_huy_mon_dang_lam_bi_chan PASSED [ 61%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc07_ql_duyet_huy_ngoai_le PASSED [ 63%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc07_khong_sua_huy_trang_thai_cuoi_va_don_da_chot PASSED [ 65%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc07_sua_so_luong_khong_duong PASSED [ 67%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc08_phan_luong_food_drink PASSED [ 69%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc08_chuyen_trang_thai_dung_thu_tu PASSED [ 71%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc08_sai_quyen_va_tham_so PASSED [ 73%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc09_ready_sang_served PASSED [ 75%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc09_chua_ready_bi_chan PASSED [ 76%]
+tests/test_tc06_tc10_order_kitchen.py::test_tc10_het_mon_khong_goi_moi_khong_mat_mon_da_goi PASSED [ 78%]
+tests/test_tc11_tc13_billing_clean.py::test_tc11_tong_tien_dung PASSED   [ 80%]
+tests/test_tc11_tc13_billing_clean.py::test_tc11_con_mon_chua_ket_thuc PASSED [ 82%]
+tests/test_tc11_tc13_billing_clean.py::test_tc11_giam_gia_sai PASSED     [ 84%]
+tests/test_tc11_tc13_billing_clean.py::test_tc11_khong_hoa_don_trung PASSED [ 86%]
+tests/test_tc11_tc13_billing_clean.py::test_tc12_thu_du PASSED           [ 88%]
+tests/test_tc11_tc13_billing_clean.py::test_tc12_sai_tien_va_thu_lap PASSED [ 90%]
+tests/test_tc11_tc13_billing_clean.py::test_tc12_thu_dong_thoi_chi_mot_lan PASSED [ 92%]
+tests/test_tc11_tc13_billing_clean.py::test_tc12_rollback_khi_loi_giua_giao_dich PASSED [ 94%]
+tests/test_tc11_tc13_billing_clean.py::test_tc12_hoa_don_0_dong PASSED   [ 96%]
+tests/test_tc11_tc13_billing_clean.py::test_tc13_don_ban PASSED          [ 98%]
+tests/test_tc11_tc13_billing_clean.py::test_tc13_tu_choi_don_khi_chua_thu PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\dev\coursework\mi3120-pttkht-btl\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\dev\coursework\mi3120-pttkht-btl\b3_deliverables\MinhChung_KiemThu\junit_b1_pytest.xml -
+======================= 52 passed, 1 warning in 53.72s ========================
