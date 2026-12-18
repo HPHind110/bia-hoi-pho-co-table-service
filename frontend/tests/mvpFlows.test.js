@@ -84,6 +84,9 @@ test('TC-B2-03 (UC-04, UC-05, UC-06, QT-01, QT-05): Sơ đồ 25 bàn, Mở bàn
 
   const tables = await apiClient.listTables();
   assert.equal(tables.length, 25);
+  assert.equal(tables.reduce((sum, t) => sum + t.capacity, 0), 150);
+  assert.deepEqual(tables.slice().sort((a,b) => a.id - b.id).map(t => t.capacity),
+    Array.from({length:25}, (_,i) => [4,6,6,8,6][i % 5]));
   assert.equal(tables.filter((t) => t.area_name === 'Tầng 1').length, 15);
   assert.equal(tables.filter((t) => t.area_name === 'Tầng 2').length, 10);
 

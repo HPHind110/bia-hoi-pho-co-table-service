@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction, occupiedOrders } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { AlertCircle, ShieldAlert, Trash2 } from 'lucide-react';
 import { ItemStatusBadge } from '../components/StatusBadge.jsx';
 import {
   ITEM_STATUS,
   MENU_CATEGORY_LABELS,
-  TABLE_STATUS,
   formatCurrency,
   formatTime,
 } from '../constants/domainConstants.js';
@@ -18,7 +18,7 @@ import { apiClient } from '../services/apiClient.js';
  * Màn hình này tổng hợp mọi dòng món đang PREPARING hoặc READY từ các bàn OCCUPIED để Quản lý xử lý nhanh.
  */
 export function CancelApprovalsPage() {
-  const { syncVersion, triggerRefresh } = useAuth();
+  const { triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [items, setItems] = useState([]);
@@ -27,21 +27,13 @@ export function CancelApprovalsPage() {
   const [reason, setReason] = useState('');
   const [modalError, setModalError] = useState('');
 
-  const loadCandidates = useCallback(async () => {
+  const run = useAction();
+  const loadCandidates = async (active) => {
     try {
       setPageError('');
-      const tables = await apiClient.listTables({ status: TABLE_STATUS.OCCUPIED });
-      const withOrders = tables.filter((t) => t.active_order_id);
-      const orders = await Promise.all(
-        withOrders.map((t) =>
-          apiClient
-            .getOrder(t.active_order_id)
-            .then((ord) => ({ table: t, order: ord }))
-            .catch(() => null)
-        )
-      );
+      const orders = await occupiedOrders(active);
       const list = [];
-      orders.filter(Boolean).forEach(({ table, order }) => {
+      orders.forEach(({ table, order }) => {
         (order.items || [])
           .filter((it) => [ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(it.status))
           .forEach((it) => {
@@ -52,51 +44,44 @@ export function CancelApprovalsPage() {
             });
           });
       });
+      if (!active()) return;
+      setSelectedItem(prev => prev && list.find(i => i.id === prev.id && i.table_code === prev.table_code && i.status === prev.status) || null);
       setItems(list);
     } catch (err) {
-      setPageError(err.message);
+      if (active()) setPageError(err.message);
     }
-  }, []);
+  };
+  usePoll(loadCandidates, null);
 
-  useEffect(() => {
-    loadCandidates();
-    const timer = setInterval(loadCandidates, 2000);
-    return () => clearInterval(timer);
-  }, [loadCandidates, syncVersion]);
-
-  const handleConfirmCancel = async (e) => {
+  const handleConfirmCancel = (e) => run(async () => {
     e.preventDefault();
     setModalError('');
     if (!reason.trim()) {
-      setModalError('Bắt buộc nhập lý do hủy món theo quy tắc QT-03.');
+      setModalError('Bắt buộc nhập lý do hủy món.');
       return;
     }
     try {
       await apiClient.cancelOrderItem(selectedItem.id, reason.trim());
       setSelectedItem(null);
       setReason('');
-      await loadCandidates();
       triggerRefresh();
       showToast(
-        `Quản lý đã duyệt hủy món "${selectedItem.name}" của bàn ${selectedItem.table_code} (UC-08 – 3a).`,
+        `Quản lý đã duyệt hủy món "${selectedItem.name}" của bàn ${selectedItem.table_code}.`,
         'success'
       );
     } catch (err) {
       setModalError(err.message);
     }
-  };
+  });
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-08 (3a)</span> Quản Lý Hủy Món Ngoại Lệ (Đang Làm / Đã Xong)
+            Hủy món ngoại lệ
           </h1>
-          <p className="page-subtitle">
-            POST <code>/api/order-items/{'{id}'}/cancel</code> • Quy tắc QT-03: Món đã chuyển sang
-            Đang làm hoặc Đã xong chỉ có Quản lý mới được duyệt hủy kèm lý do bắt buộc.
-          </p>
+          <p className="page-subtitle">Đây là các món đang làm hoặc đã xong. Khi phục vụ báo hủy, kiểm tra đúng bàn và nhập lý do để hủy trực tiếp.</p>
         </div>
       </div>
 
@@ -106,7 +91,7 @@ export function CancelApprovalsPage() {
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
           <ShieldAlert size={32} color="#94a3b8" />
           <p style={{ fontWeight: 600, margin: '0.6rem 0 0.2rem' }}>
-            Hiện không có dòng món nào đang ở trạng thái Đang làm (PREPARING) hoặc Đã xong (READY).
+            Hiện không có dòng món nào đang ở trạng thái Đang làm hoặc Đã xong.
           </p>
           <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>
             Mọi món đang chế biến hoặc chờ bưng của các bàn đang mở sẽ hiển thị tự động tại đây.
@@ -140,7 +125,7 @@ export function CancelApprovalsPage() {
                   setModalError('');
                 }}
               >
-                <Trash2 size={14} /> Duyệt hủy món này (QT-03)
+                <Trash2 size={14} /> Duyệt hủy món này
               </button>
             </div>
           ))}
@@ -152,7 +137,7 @@ export function CancelApprovalsPage() {
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                Duyệt Hủy Ngoại Lệ: {selectedItem.name} (Bàn {selectedItem.table_code})
+                Duyệt hủy ngoại lệ · {selectedItem.name} (Bàn {selectedItem.table_code})
               </h3>
             </div>
             {modalError && (
@@ -162,8 +147,9 @@ export function CancelApprovalsPage() {
               </div>
             )}
             <form onSubmit={handleConfirmCancel}>
+              <p><ItemStatusBadge status={selectedItem.status} /> × {selectedItem.quantity} · Thao tác này hủy trực tiếp món trên đơn.</p>
               <div className="form-group">
-                <label className="form-label">Lý do hủy món (bắt buộc theo QT-03) *</label>
+                <label className="form-label">Lý do hủy món (bắt buộc) *</label>
                 <input
                   type="text"
                   className="input"

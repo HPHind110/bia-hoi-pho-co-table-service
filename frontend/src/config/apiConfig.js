@@ -1,10 +1,4 @@
-/**
- * Cấu hình kết nối API (không hard-code địa chỉ triển khai theo API_Contract.md mục 1 & HuongDan_KetNoi_API.md mục 1).
- *
- * - Khi phục vụ tĩnh từ chính Backend B1 (FRONTEND_DIR=... python run.py): baseUrl mặc định là "" (cùng origin /api/...).
- * - Khi chạy Vite dev server (localhost:5173): baseUrl mặc định là "http://localhost:8000" (hoặc VITE_API_BASE_URL).
- * - Hỗ trợ chuyển đổi trực tiếp giữa LIVE_API (kết nối B1 thật) và MOCK (chạy độc lập không cần backend).
- */
+import { DEVELOPMENT } from './runtime.js';
 
 const CONFIG_STORAGE_KEY = 'bia_hoi_pho_co_api_config_v2';
 
@@ -47,6 +41,7 @@ function getStorage() {
 }
 
 export function getApiConfig() {
+  if (!DEVELOPMENT) return { mode: 'LIVE_API', baseUrl: '' };
   const defaultCfg = {
     mode: detectDefaultMode(),
     baseUrl: detectDefaultBaseUrl(),
@@ -70,6 +65,7 @@ export function getApiConfig() {
 }
 
 export function saveApiConfig(nextConfig) {
+  if (!DEVELOPMENT) return getApiConfig();
   const normalized = {
     mode: nextConfig.mode === 'MOCK' ? 'MOCK' : 'LIVE_API',
     baseUrl:

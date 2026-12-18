@@ -10,19 +10,12 @@ import {
 } from '../constants/domainConstants.js';
 import { createInitialSeedState } from './seedData.js';
 
-const DB_STORAGE_KEY = 'bia_hoi_pho_co_mock_db_v2';
-const SESSION_MAP_KEY = 'bia_hoi_pho_co_mock_sessions_v2';
+const DB_STORAGE_KEY = 'bia_hoi_pho_co_mock_db_v3';
+const SESSION_MAP_KEY = 'bia_hoi_pho_co_mock_sessions_v3';
 const SYNC_CHANNEL_NAME = 'bia_hoi_pho_co_sync_v2';
 
-export class ApiError extends Error {
-  constructor(status, error_code, message) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = error_code;
-    this.error_code = error_code;
-  }
-}
+import { ApiError } from '../services/ApiError.js';
+export { ApiError };
 
 let memoryDb = null;
 let memorySessions = {};

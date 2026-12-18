@@ -1,0 +1,21 @@
+[2026-12-18T02:31:28.035Z] Khởi chạy trình duyệt thật: C:\Program Files\CocCoc\Browser\Application\browser.exe
+[2026-12-18T02:31:28.036Z] URL hệ thống tích hợp: http://127.0.0.1:18210
+[2026-12-18T02:31:30.611Z] 01. Đã kiểm tra đăng nhập lỗi và chụp 01_login_desktop.png
+[2026-12-18T02:31:32.500Z] 02. Đã đăng nhập đồng thời 5 phiên (Phục vụ Mobile, Bếp, Quầy bar, Thu ngân, Quản lý)
+[2026-12-18T02:31:32.568Z] 03. Đã kiểm chứng ProtectedRoute chặn WAITER truy cập #/accounts (QT-09)
+[2026-12-18T02:31:32.644Z] 04. Đã chụp 02_waiter_tables_mobile.png (Mobile 390x844, không tràn layout)
+[2026-12-18T02:31:32.775Z] 05. Phục vụ đã mở bàn T1-01 thành công
+[2026-12-18T02:31:34.967Z] 06. [NFR-02 UI] Đồng bộ gọi món -> Bếp/Quầy bar: 1872 ms
+[2026-12-18T02:31:35.122Z] 07. Phục vụ đã sửa SL Bia hơi 1 -> 4 khi PENDING (UC-08)
+[2026-12-18T02:31:35.334Z] 08. Đã chụp 04_kitchen_bar_queue_desktop.png
+[2026-12-18T02:31:37.778Z] 09. [NFR-02 UI] Đồng bộ Bếp READY -> Phục vụ: 2339 ms
+[2026-12-18T02:31:38.079Z] 10. Phục vụ đã xác nhận Đã phục vụ cả 2 món (Bia hơi, Lạc rang)
+[2026-12-18T02:31:38.407Z] 11. Quản lý đã duyệt hủy ngoại lệ Đậu phụ rán (UC-08)
+[2026-12-18T02:31:42.708Z] 12. [NFR-02 UI] Đồng bộ Thu ngân thanh toán -> Phục vụ dọn bàn: 112 ms
+[2026-12-18T02:31:42.882Z] 13. Phục vụ đã xác nhận dọn bàn T1-01 -> Trống (AVAILABLE)
+[2026-12-18T02:31:43.096Z] 14. Đã chụp 09_manager_accounts_desktop.png và 10_menu_availability_desktop.png
+[2026-12-18T02:31:43.096Z] === TỔNG HỢP ĐO ĐỒNG BỘ TRÊN TRÌNH DUYỆT THẬT (NFR-02 UI) ===
+[2026-12-18T02:31:43.096Z]   * Phục vụ gọi món (Mobile) -> Bếp & Quầy bar tự động nhận phiếu: 1872 ms
+[2026-12-18T02:31:43.096Z]   * Bếp bấm Đã xong (READY) -> Phục vụ (Mobile) tự động thấy món: 2339 ms
+[2026-12-18T02:31:43.096Z]   * Thu ngân thanh toán -> Phục vụ (Mobile) tự động thấy bàn Đang dọn (CLEANING): 112 ms
+[2026-12-18T02:31:43.096Z] KẾT LUẬN: Toàn bộ luồng E2E 4 vai trò trên Chrome (Desktop + Mobile) ĐẠT 100%, 0 lỗi console/5xx.

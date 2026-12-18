@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -29,7 +30,11 @@ import { apiClient } from '../services/apiClient.js';
 
 export function TableOrderPage() {
   const { orderId } = useParams();
-  const { user, syncVersion, triggerRefresh } = useAuth();
+  return <OrderView key={orderId} orderId={orderId} />;
+}
+
+function OrderView({ orderId }) {
+  const { user, triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [order, setOrder] = useState(null);
@@ -40,7 +45,16 @@ export function TableOrderPage() {
   const [pageError, setPageError] = useState('');
 
   // Giỏ gọi món lượt mới (UC-07)
-  const [cart, setCart] = useState([]);
+  const cartKey = 'bhpc_cart_' + user.id + '_' + orderId;
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(cartKey)) || []; } catch { return []; }
+  });
+  useEffect(() => {
+    try {
+      if (cart.length) sessionStorage.setItem(cartKey, JSON.stringify(cart));
+      else sessionStorage.removeItem(cartKey);
+    } catch { /* Keep in-memory cart when storage is full. */ }
+  }, [cartKey, cart]);
   const [cartError, setCartError] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
@@ -55,7 +69,8 @@ export function TableOrderPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
 
-  const loadData = useCallback(async () => {
+  const run = useAction();
+  const loadData = async (active) => {
     try {
       setPageError('');
       const [ord, menuList, tables] = await Promise.all([
@@ -63,24 +78,27 @@ export function TableOrderPage() {
         apiClient.listMenu(),
         apiClient.listTables(),
       ]);
+      if (!active()) return;
+      if (ord.status !== 'OPEN' || (table && table.id !== ord.table_id)) {
+        setEditingItem(null);
+        setCancellingItem(null);
+      }
+      const stillCurrent = prev => prev && ord.items.find(item =>
+        item.id === prev.id && item.status === prev.status && item.quantity === prev.quantity) || null;
+      setEditingItem(stillCurrent);
+      setCancellingItem(stillCurrent);
       setOrder(ord);
       setMenu(menuList);
       setTable(tables.find((t) => t.id === ord.table_id) || null);
     } catch (err) {
-      setPageError(err.message);
+      if (active()) setPageError(err.message);
     }
-  }, [orderId]);
-
-  useEffect(() => {
-    loadData();
-    // Polling mỗi 2 giây đồng bộ tiến độ chế biến từ Bếp/Quầy bar (HuongDan_KetNoi_API.md mục 7)
-    const timer = setInterval(loadData, 2000);
-    return () => clearInterval(timer);
-  }, [loadData, syncVersion]);
+  };
+  usePoll(loadData, orderId);
 
   const addToCart = (menuItem, deltaQty = 1) => {
     if (!menuItem.is_available || !menuItem.is_active) {
-      setCartError(`Món "${menuItem.name}" đang ở trạng thái Tạm hết (QT-10).`);
+      setCartError(`Món "${menuItem.name}" đang ở trạng thái Tạm hết.`);
       return;
     }
     setCartError('');
@@ -116,7 +134,7 @@ export function TableOrderPage() {
   };
 
   // UC-07: Gọi món & gọi thêm
-  const handleConfirmOrderBatch = async () => {
+  const handleConfirmOrderBatch = () => run(async () => {
     if (!order) return;
     setCartError('');
     if (cart.length === 0) {
@@ -139,22 +157,22 @@ export function TableOrderPage() {
         note: c.note,
       }));
       const res = await apiClient.addOrderItems(order.id, payload);
+      try { sessionStorage.removeItem(cartKey); } catch { /* storage unavailable */ }
       setCart([]);
-      await loadData();
       triggerRefresh();
       showToast(
-        `Đã gửi lượt gọi #${res.batch_no} (${res.created_items.length} món) tới Bếp/Quầy bar (UC-07 / QT-04).`,
+        `Đã gửi lượt gọi #${res.batch_no} (${res.created_items.length} món) tới Bếp/Quầy bar.`,
         'success'
       );
     } catch (err) {
       setCartError(err.message);
       if (err.code === ERROR_CODES.QT10_MENU_UNAVAILABLE || err.status === 409) {
-        loadData();
+        triggerRefresh();
       }
     } finally {
       setSubmittingOrder(false);
     }
-  };
+  });
 
   // UC-08: Sửa số lượng món PENDING
   const openEditItemModal = (item) => {
@@ -164,7 +182,7 @@ export function TableOrderPage() {
     setEditError('');
   };
 
-  const handleSaveEditItem = async (e) => {
+  const handleSaveEditItem = (e) => run(async () => {
     e.preventDefault();
     setEditError('');
     const q = Number(editQty);
@@ -175,14 +193,13 @@ export function TableOrderPage() {
     try {
       await apiClient.updateOrderItem(editingItem.id, { quantity: q, note: editNote });
       setEditingItem(null);
-      await loadData();
       triggerRefresh();
-      showToast('Đã cập nhật số lượng món thành công (UC-08).', 'success');
+      showToast('Đã cập nhật số lượng món thành công.', 'success');
     } catch (err) {
       setEditError(err.message);
-      if (err.status === 409) loadData();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   // UC-08: Hủy dòng món (WAITER: PENDING; MANAGER: PENDING/PREPARING/READY có lý do)
   const openCancelModal = (item) => {
@@ -191,7 +208,7 @@ export function TableOrderPage() {
     setCancelError('');
   };
 
-  const handleConfirmCancel = async (e) => {
+  const handleConfirmCancel = (e) => run(async () => {
     e.preventDefault();
     setCancelError('');
     const needsReason =
@@ -199,33 +216,31 @@ export function TableOrderPage() {
       [ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(cancellingItem.status);
 
     if (needsReason && !cancelReason.trim()) {
-      setCancelError('Quản lý hủy món đang làm/đã xong bắt buộc phải nhập lý do (QT-03).');
+      setCancelError('Quản lý hủy món đang làm/đã xong bắt buộc phải nhập lý do.');
       return;
     }
     try {
       await apiClient.cancelOrderItem(cancellingItem.id, cancelReason);
       setCancellingItem(null);
-      await loadData();
       triggerRefresh();
-      showToast(`Đã hủy món "${cancellingItem.name}" thành công (UC-08).`, 'info');
+      showToast(`Đã hủy món "${cancellingItem.name}" thành công.`, 'info');
     } catch (err) {
       setCancelError(err.message);
-      if (err.status === 409) loadData();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   // UC-10: Xác nhận Đã phục vụ
-  const handleServeItem = async (item) => {
+  const handleServeItem = (item) => run(async () => {
     try {
       await apiClient.serveItem(item.id);
-      await loadData();
       triggerRefresh();
-      showToast(`Đã xác nhận phục vụ "${item.name}" ra bàn ${table?.code || ''} (UC-10).`, 'success');
+      showToast(`Đã xác nhận phục vụ "${item.name}" ra bàn ${table?.code || ''}.`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
-      if (err.status === 409) loadData();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   const filteredMenu = menu.filter((m) => {
     if (categoryTab !== 'ALL' && m.category !== categoryTab) return false;
@@ -241,14 +256,14 @@ export function TableOrderPage() {
   );
   const nextBatchNo =
     (order?.items || []).reduce((max, i) => Math.max(max, i.batch_no || 0), 0) + 1;
-  const isOrderOpen = order?.status === ORDER_STATUS.OPEN;
+  const isOrderOpen = order?.status === ORDER_STATUS.OPEN && table?.active_order_id === order.id;
   const canWaiterOrder = isOrderOpen && user.role === ROLES.WAITER;
 
   const estimatedActiveTotal = (order?.items || [])
     .filter((i) => i.status !== ITEM_STATUS.CANCELLED)
     .reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
 
-  if (pageError) {
+  if (pageError && !order) {
     return (
       <div>
         <div className="alert alert-error">{pageError}</div>
@@ -265,6 +280,7 @@ export function TableOrderPage() {
 
   return (
     <div>
+      {pageError && <div className="alert alert-error">{pageError}</div>}
       <div className="page-header">
         <div>
           <div style={{ marginBottom: 6 }}>
@@ -273,16 +289,14 @@ export function TableOrderPage() {
             </Link>
           </div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-07</span>
-            <span className="uc-tag">UC-08</span>
-            <span className="uc-tag">UC-10</span>
+
             Đơn #{order.id} — Bàn {table?.code || `#${order.table_id}`}{' '}
-            {table && <TableStatusBadge status={table.status} />}
+            {table && order.status !== ORDER_STATUS.MERGED && <TableStatusBadge status={table.status} />}
           </h1>
           <p className="page-subtitle">
             Số khách: <strong>{order.guest_count}</strong> • Mở lúc:{' '}
             <strong>{formatTime(order.opened_at)}</strong> • Trạng thái đơn:{' '}
-            <strong>{order.status}</strong>
+            <strong>{{ OPEN: 'Đang phục vụ', CHECKOUT: 'Chờ thanh toán', PAID: 'Đã thanh toán', MERGED: 'Đã gộp bàn' }[order.status]}</strong>
             {order.note ? ` • Ghi chú: ${order.note}` : ''}
           </p>
         </div>
@@ -308,18 +322,28 @@ export function TableOrderPage() {
         )}
       </div>
 
-      <div className="split-grid">
+      {canWaiterOrder && (
+        <div className="order-jump no-print">
+          <strong>{table?.code}</strong>
+          <button type="button" onClick={() => document.getElementById('menu').scrollIntoView()}>Thực đơn</button>
+          <button type="button" onClick={() => document.getElementById('cart').scrollIntoView()}>
+            Giỏ ({cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0)})
+          </button>
+          <button type="button" onClick={() => document.getElementById('ordered').scrollIntoView()}>Đã gọi</button>
+        </div>
+      )}
+      <div className="split-grid" id="menu">
         {/* CỘT TRÁI: THỰC ĐƠN (UC-07) */}
         <div className="card">
           <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem' }}>
-            1. Thực Đơn Gọi Món / Gọi Thêm (Lượt #{nextBatchNo})
+            Thực đơn · Lượt #{nextBatchNo}
           </h2>
 
           {!canWaiterOrder && (
             <div className="alert alert-warning">
               {!isOrderOpen
-                ? 'Đơn đã chuyển sang trạng thái chốt hóa đơn (CHECKOUT/PAID) — không thể gọi thêm hoặc sửa món (QT-02).'
-                : 'Bạn đang xem ở chế độ tra cứu/duyệt hủy; chỉ Nhân viên Phục vụ mới gửi lượt gọi món mới (QT-09).'}
+                ? 'Đơn đã gộp hoặc đã chốt. Về sơ đồ bàn để xem đơn hiện tại.'
+                : 'Bạn đang xem ở chế độ tra cứu/duyệt hủy; chỉ Nhân viên Phục vụ mới gửi lượt gọi món mới.'}
             </div>
           )}
 
@@ -401,7 +425,7 @@ export function TableOrderPage() {
                     disabled={!canWaiterOrder || !item.is_available}
                     title={
                       !item.is_available
-                        ? 'QT-10: Món tạm hết bị khóa thêm vào đơn'
+                        ? 'Món tạm hết bị khóa thêm vào đơn'
                         : 'Thêm vào lượt gọi'
                     }
                     onClick={() => addToCart(item, 1)}
@@ -417,9 +441,9 @@ export function TableOrderPage() {
         {/* CỘT PHẢI: GIỎ LƯỢT MỚI & CÁC DÒNG MÓN TRONG ĐƠN */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {canWaiterOrder && (
-            <div className="card" style={{ borderColor: '#f59e0b' }}>
+            <div id="cart" className="card" style={{ borderColor: '#f59e0b' }}>
               <h3 style={{ margin: '0 0 0.65rem', fontSize: '1rem' }}>
-                Phiếu Gọi Lượt #{nextBatchNo} (Chưa gửi Bếp/Quầy)
+                Bàn {table?.code} · Lượt #{nextBatchNo} chưa gửi
               </h3>
 
               {cartError && (
@@ -431,8 +455,8 @@ export function TableOrderPage() {
 
               {cart.length === 0 ? (
                 <div style={{ fontSize: '0.84rem', color: '#64748b' }}>
-                  Chọn món bên trái để thêm vào lượt gọi. Đồ ăn sẽ tự chuyển sang{' '}
-                  <strong>Bếp (FOOD)</strong>, đồ uống sang <strong>Quầy bar (DRINK)</strong> (QT-04).
+                  Chọn món trong thực đơn để thêm vào lượt gọi. Đồ ăn sẽ tự chuyển sang{' '}
+                  <strong>Bếp</strong>, đồ uống sang <strong>Quầy bar</strong>.
                 </div>
               ) : (
                 <div>
@@ -518,7 +542,7 @@ export function TableOrderPage() {
           )}
 
           {/* Danh sách dòng món đã gọi trong đơn */}
-          <div className="card">
+          <div className="card" id="ordered">
             <div
               style={{
                 display: 'flex',
@@ -530,7 +554,7 @@ export function TableOrderPage() {
               }}
             >
               <h3 style={{ margin: 0, fontSize: '1rem' }}>
-                2. Danh Sách Món Trong Đơn ({order.items.length} dòng)
+                Món đã gọi ({order.items.length} dòng)
               </h3>
               <div style={{ fontSize: '0.85rem', textAlign: 'right' }}>
                 <div>
@@ -579,7 +603,7 @@ export function TableOrderPage() {
                           {item.name} × {item.quantity}
                         </strong>
                         <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
-                          Đơn giá chốt (QT-07): {formatCurrency(item.unit_price)} • Thành tiền:{' '}
+                          Đơn giá chốt: {formatCurrency(item.unit_price)} • Thành tiền:{' '}
                           <strong>{formatCurrency(item.quantity * item.unit_price)}</strong> •{' '}
                           {MENU_CATEGORY_LABELS[item.category]}
                         </div>
@@ -612,7 +636,7 @@ export function TableOrderPage() {
                             className="btn btn-green btn-sm"
                             onClick={() => handleServeItem(item)}
                           >
-                            <Check size={14} /> Xác nhận Đã phục vụ (UC-10)
+                            <Check size={14} /> Xác nhận Đã phục vụ
                           </button>
                         )}
 
@@ -628,7 +652,11 @@ export function TableOrderPage() {
                         )}
 
                         {/* UC-08: Hủy món */}
-                        {[ITEM_STATUS.PENDING, ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(
+                        {canWaiterOrder && [ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(item.status) && (
+                          <small>Muốn hủy món này, hãy liên hệ quản lý và nêu lý do.</small>
+                        )}
+                        {(item.status === ITEM_STATUS.PENDING || user.role === ROLES.MANAGER) &&
+                          [ITEM_STATUS.PENDING, ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(
                           item.status
                         ) &&
                           [ROLES.WAITER, ROLES.MANAGER].includes(user.role) && (
@@ -641,9 +669,7 @@ export function TableOrderPage() {
                               <Trash2 size={13} />{' '}
                               {item.status === ITEM_STATUS.PENDING
                                 ? 'Hủy món'
-                                : user.role === ROLES.MANAGER
-                                ? 'Quản lý duyệt hủy (QT-03)'
-                                : 'Hủy món (Cần QL)'}
+                                : 'Quản lý duyệt hủy'}
                             </button>
                           )}
                       </div>
@@ -661,7 +687,7 @@ export function TableOrderPage() {
         <div className="modal-backdrop" onClick={() => setEditingItem(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Điều Chỉnh Món: {editingItem.name} (UC-08)</h3>
+              <h3 className="modal-title">Điều chỉnh món {editingItem.name}</h3>
             </div>
             {editError && (
               <div className="alert alert-error">
@@ -710,7 +736,7 @@ export function TableOrderPage() {
         <div className="modal-backdrop" onClick={() => setCancellingItem(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Hủy Món: {cancellingItem.name} (UC-08)</h3>
+              <h3 className="modal-title">Bàn {table?.code} · Hủy {cancellingItem.name}</h3>
             </div>
 
             {cancelError && (
@@ -729,17 +755,7 @@ export function TableOrderPage() {
                     <strong>
                       {cancellingItem.status === ITEM_STATUS.PREPARING ? 'Đang làm' : 'Đã xong'}
                     </strong>
-                    . Theo <strong>QT-03</strong> & <strong>API_Contract mục 9</strong>, chỉ tài
-                    khoản <strong>Quản lý (MANAGER)</strong> mới được duyệt hủy trực tiếp kèm lý do
-                    bắt buộc.
-                    {user.role === ROLES.WAITER && (
-                      <div style={{ marginTop: 4 }}>
-                        <em>
-                          (Nếu Phục vụ bấm Xác nhận bên dưới, Backend B1 sẽ trả lỗi{' '}
-                          <code>403 QT03_APPROVAL_REQUIRED</code> đúng ngoại lệ 3b).
-                        </em>
-                      </div>
-                    )}
+                    . Quản lý trực tiếp hủy món tại bàn {table?.code}. Hãy kiểm tra lại và ghi rõ lý do.
                   </div>
                 </div>
               )}

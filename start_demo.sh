@@ -13,8 +13,10 @@ if [ ! -x "$VENV_DIR/bin/python" ]; then
   "$VENV_DIR/bin/pip" install -r "$BACKEND_DIR/requirements.txt"
 fi
 
+export APP_MODE=DEMO SEED_ON_START=1
+export DB_PATH="${DEMO_DB_PATH:-$BACKEND_DIR/data/demo-phase1.db}"
 export FRONTEND_DIR="$FRONTEND_DIST"
-export HOST="${HOST:-0.0.0.0}"
+export HOST="${HOST:-127.0.0.1}"
 export PORT="${PORT:-8000}"
 
 echo "Đang khởi động hệ thống tại http://localhost:${PORT}/ ..."

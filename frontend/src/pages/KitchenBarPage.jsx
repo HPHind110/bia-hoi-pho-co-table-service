@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Beer, Check, ChefHat, Play, ToggleLeft } from 'lucide-react';
 import { ItemStatusBadge } from '../components/StatusBadge.jsx';
@@ -13,7 +14,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 export function KitchenBarPage() {
-  const { user, syncVersion, triggerRefresh } = useAuth();
+  const { user, triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   // Theo HuongDan_KetNoi_API.md mục 2: kitchen_demo mặc định FOOD, bar_demo mặc định DRINK
@@ -25,39 +26,34 @@ export function KitchenBarPage() {
   const [queueItems, setQueueItems] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadQueue = useCallback(async () => {
+  const run = useAction();
+  const loadQueue = async (active) => {
     try {
       setErrorMsg('');
       const list = await apiClient.listKitchenItems(categoryFilter || null);
+      if (!active()) return;
       setQueueItems(list);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (active()) setErrorMsg(err.message);
     }
-  }, [categoryFilter]);
+  };
+  usePoll(loadQueue, categoryFilter);
 
-  useEffect(() => {
-    loadQueue();
-    // Đồng bộ hàng đợi Bếp/Quầy mỗi 2 giây (HuongDan_KetNoi_API.md mục 7)
-    const timer = setInterval(loadQueue, 2000);
-    return () => clearInterval(timer);
-  }, [loadQueue, syncVersion]);
-
-  const handleAdvanceStatus = async (item, nextStatus) => {
+  const handleAdvanceStatus = (item, nextStatus) => run(async () => {
     try {
       await apiClient.updateCookingStatus(item.id, nextStatus);
-      await loadQueue();
       triggerRefresh();
       showToast(
         nextStatus === ITEM_STATUS.PREPARING
-          ? `Bắt đầu làm "${item.name}" cho bàn ${item.table_code} (UC-09).`
-          : `Đã xong "${item.name}" — chuyển sang Phục vụ bàn ${item.table_code} (UC-09).`,
+          ? `Bắt đầu làm "${item.name}" cho bàn ${item.table_code}.`
+          : `Đã xong "${item.name}" — chuyển sang Phục vụ bàn ${item.table_code}.`,
         'success'
       );
     } catch (err) {
       showToast(err.message, 'error');
-      loadQueue();
+      triggerRefresh();
     }
-  };
+  });
 
   const pendingList = queueItems.filter((i) => i.status === ITEM_STATUS.PENDING);
   const preparingList = queueItems.filter((i) => i.status === ITEM_STATUS.PREPARING);
@@ -113,7 +109,7 @@ export function KitchenBarPage() {
             style={{ width: '100%' }}
             onClick={() => handleAdvanceStatus(item, ITEM_STATUS.PREPARING)}
           >
-            <Play size={15} /> Bắt đầu làm (PREPARING)
+            <Play size={15} /> Bắt đầu làm
           </button>
         ) : (
           <button
@@ -122,7 +118,7 @@ export function KitchenBarPage() {
             style={{ width: '100%' }}
             onClick={() => handleAdvanceStatus(item, ITEM_STATUS.READY)}
           >
-            <Check size={16} /> Đã xong (READY — Báo Phục vụ)
+            <Check size={16} /> Đã xong
           </button>
         )}
       </div>
@@ -134,15 +130,12 @@ export function KitchenBarPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-09</span> Hàng Đợi Chế Biến Bếp & Quầy Bar
+            Hàng đợi bếp và quầy bar
           </h1>
-          <p className="page-subtitle">
-            GET <code>/api/kitchen/items</code> • Tự động phân luồng FOOD (Bếp) / DRINK (Quầy bar)
-            theo thứ tự thời gian gọi (tự làm mới mỗi 2 giây).
-          </p>
+          <p className="page-subtitle">Bếp nhận đồ ăn, quầy bar nhận đồ uống. Chọn Đã xong để báo nhân viên phục vụ.</p>
         </div>
         <Link to="/menu-availability" className="btn btn-outline">
-          <ToggleLeft size={16} /> Báo tạm hết / Mở bán món (UC-11)
+          <ToggleLeft size={16} /> Báo tạm hết / Mở bán món
         </Link>
       </div>
 
@@ -150,7 +143,7 @@ export function KitchenBarPage() {
 
       <div className="card toolbar">
         <div className="filter-group">
-          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Phân luồng hiển thị (QT-04):</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Phân luồng hiển thị:</span>
           <button
             type="button"
             className={`btn btn-outline btn-sm ${
@@ -158,7 +151,7 @@ export function KitchenBarPage() {
             }`}
             onClick={() => setCategoryFilter(MENU_CATEGORY.FOOD)}
           >
-            <ChefHat size={14} /> Bếp — Đồ ăn (FOOD)
+            <ChefHat size={14} /> Bếp — Đồ ăn
           </button>
           <button
             type="button"
@@ -167,7 +160,7 @@ export function KitchenBarPage() {
             }`}
             onClick={() => setCategoryFilter(MENU_CATEGORY.DRINK)}
           >
-            <Beer size={14} /> Quầy bar — Đồ uống (DRINK)
+            <Beer size={14} /> Quầy bar — Đồ uống
           </button>
           <button
             type="button"
@@ -182,7 +175,7 @@ export function KitchenBarPage() {
       <div className="split-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <div>
           <h2 className="zone-title">
-            <span>1. Chờ Chế Biến (PENDING)</span>
+            <span>1. Chờ chế biến</span>
             <span className="badge badge-item-pending">{pendingList.length} món</span>
           </h2>
           {pendingList.length === 0 ? (
@@ -196,7 +189,7 @@ export function KitchenBarPage() {
 
         <div>
           <h2 className="zone-title">
-            <span>2. Đang Chế Biến / Đang Rót (PREPARING)</span>
+            <span>2. Đang làm</span>
             <span className="badge badge-item-preparing">{preparingList.length} món</span>
           </h2>
           {preparingList.length === 0 ? (

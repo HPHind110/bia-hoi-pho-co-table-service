@@ -1,0 +1,79 @@
+[
+  {
+    "id": 16,
+    "actor_id": 1,
+    "action": "ITEM_CANCEL",
+    "entity_type": "order_item",
+    "entity_id": 3,
+    "detail": {
+      "order_id": 1,
+      "status": {
+        "before": "PREPARING",
+        "after": "CANCELLED"
+      },
+      "reason": "Khách không chờ được",
+      "approved_by": 1
+    }
+  },
+  {
+    "id": 18,
+    "actor_id": 6,
+    "action": "PAYMENT_CONFIRM",
+    "entity_type": "invoice",
+    "entity_id": 1,
+    "detail": {
+      "method": "TRANSFER",
+      "amount": 70000,
+      "order_id": 1,
+      "invoice_status": {
+        "before": "UNPAID",
+        "after": "PAID"
+      },
+      "order_status": {
+        "before": "CHECKOUT",
+        "after": "PAID"
+      },
+      "table_status": {
+        "before": "WAITING_PAYMENT",
+        "after": "CLEANING"
+      }
+    }
+  },
+  {
+    "id": 24,
+    "actor_id": 2,
+    "action": "TABLE_TRANSFER",
+    "entity_type": "order",
+    "entity_id": 2,
+    "detail": {
+      "from_table_id": 2,
+      "to_table_id": 4
+    }
+  },
+  {
+    "id": 25,
+    "actor_id": 2,
+    "action": "TABLE_MERGE",
+    "entity_type": "order",
+    "entity_id": 3,
+    "detail": {
+      "source_table_id": 4,
+      "target_table_id": 3,
+      "source_order_id": 2,
+      "target_order_id": 3,
+      "guest_count": {
+        "before": 2,
+        "after": 4
+      },
+      "moved_items": [
+        {
+          "item_id": 4,
+          "old_order_id": 2,
+          "new_order_id": 3,
+          "old_batch_no": 1,
+          "new_batch_no": 2
+        }
+      ]
+    }
+  }
+]

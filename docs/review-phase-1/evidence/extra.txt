@@ -1,0 +1,7 @@
+PASS layout floor [ [ 390, 844 ], [ 768, 1024 ], [ 1366, 768 ], [ 1920, 1080 ] ]
+PASS layout open [ [ 390, 844 ], [ 768, 1024 ], [ 1366, 768 ], [ 1920, 1080 ] ]
+PASS layout cart [ [ 390, 844 ], [ 768, 1024 ], [ 1366, 768 ], [ 1920, 1080 ] ]
+PASS demo ignores mock override, toast close, reload cart, offline/recovery, double click -> one POST
+PASS layout billing [ [ 390, 844 ], [ 768, 1024 ], [ 1366, 768 ], [ 1920, 1080 ] ]
+PASS delayed invoice 1, switch 3 -> 2 -> 3 -> 2, reload, amounts 45000 and 30000
+PASS backend stopped/restarted, in-memory token expired, sign in again, recover draft, no write replay

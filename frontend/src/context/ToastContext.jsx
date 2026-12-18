@@ -7,7 +7,7 @@ export function ToastProvider({ children }) {
 
   const showToast = useCallback((message, type = 'info') => {
     const id = `${Date.now()}-${Math.random()}`;
-    setToasts((prev) => [...prev, { id, message, type }]);
+    setToasts([{ id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3800);
@@ -19,7 +19,9 @@ export function ToastProvider({ children }) {
       <div className="toast-stack no-print" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast-item toast-${t.type}`}>
-            {t.message}
+            <span>{t.message}</span>
+            <button type="button" className="toast-close" aria-label="Đóng thông báo"
+              onClick={() => setToasts([])}>×</button>
           </div>
         ))}
       </div>

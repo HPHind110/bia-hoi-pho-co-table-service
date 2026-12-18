@@ -1,3 +1,4 @@
+import { ConnectionNotice } from './context/Operations.jsx';
 import React from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
+        <ConnectionNotice />
         <HashRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />

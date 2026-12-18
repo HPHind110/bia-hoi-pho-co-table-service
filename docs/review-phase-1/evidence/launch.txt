@@ -1,0 +1,6 @@
+200 {"data":{"status":"ok"},"message":"Thành công"}
+GET / 200 422 bytes
+GET /assets/phase1.js 200 267552 bytes
+GET /assets/phase1.css 200 12225 bytes
+GET /api/health 200 49 bytes
+[('AVAILABLE', 25, 150)]

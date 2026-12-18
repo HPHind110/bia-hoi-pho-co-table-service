@@ -8,14 +8,8 @@ import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 // Khớp 100% tài khoản seed của B1 (backend/scripts/seed.py, mật khẩu demo: 123456)
-const DEMO_ACCOUNTS = [
-  { label: 'Phục vụ 1', username: 'waiter_demo', password: '123456' },
-  { label: 'Phục vụ 2', username: 'waiter_demo2', password: '123456' },
-  { label: 'Bếp (Đồ ăn)', username: 'kitchen_demo', password: '123456' },
-  { label: 'Quầy bar (Đồ uống)', username: 'bar_demo', password: '123456' },
-  { label: 'Thu ngân', username: 'cashier_demo', password: '123456' },
-  { label: 'Quản lý nhà hàng', username: 'manager_demo', password: '123456' },
-];
+import { DEMO_ACCOUNTS } from '../mocks/demoAccounts.js';
+import { DEVELOPMENT, DEMO } from '../config/runtime.js';
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -56,18 +50,21 @@ export function LoginPage() {
     return <Navigate to={ROLE_DEFAULT_ROUTES[user.role] || '/tables'} replace />;
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, account) => {
     e.preventDefault();
+    if (submitting) return;
+    const name = account?.username ?? username.trim();
+    const secret = account?.password ?? password;
     setErrorMsg('');
 
-    if (!username.trim() || !password) {
+    if (!name || !secret) {
       setErrorMsg('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const loggedInUser = await login(username.trim(), password);
+      const loggedInUser = await login(name, secret);
       showToast(
         `Xin chào ${loggedInUser.full_name} (${ROLE_LABELS[loggedInUser.role]})`,
         'success'
@@ -96,12 +93,12 @@ export function LoginPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: '1.25rem' }}>Nhà Hàng Bia Hơi Phố Cổ</h1>
             <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
-              Hệ thống quản lý phục vụ bàn • <span className="uc-tag">UC-01</span>
+              Hệ thống quản lý phục vụ bàn
             </div>
           </div>
         </div>
 
-        {/* Trạng thái kết nối Backend B1 */}
+        {DEVELOPMENT && (<>
         <div
           style={{
             display: 'flex',
@@ -191,6 +188,8 @@ export function LoginPage() {
           </div>
         )}
 
+        </>)}
+
         {errorMsg && (
           <div className="alert alert-error" role="alert">
             <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -207,7 +206,7 @@ export function LoginPage() {
               id="login-username"
               type="text"
               className="input"
-              placeholder="Nhập tên đăng nhập (vd: waiter_demo)"
+              placeholder="Nhập tên đăng nhập"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
@@ -222,7 +221,7 @@ export function LoginPage() {
               id="login-password"
               type="password"
               className="input"
-              placeholder="Nhập mật khẩu (mẫu: 123456)"
+              placeholder="Nhập mật khẩu"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
@@ -240,7 +239,7 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div
+        {(DEMO || DEVELOPMENT) && <div
           style={{
             marginTop: '1.15rem',
             paddingTop: '0.9rem',
@@ -249,7 +248,7 @@ export function LoginPage() {
           }}
         >
           <div style={{ fontWeight: 700, color: '#475569', marginBottom: 4 }}>
-            Điền nhanh tài khoản demo của B1 (mật khẩu chung <code>123456</code>):
+            Đăng nhập nhanh để thực hành
           </div>
           <div className="quick-accounts">
             {DEMO_ACCOUNTS.map((acc) => (
@@ -258,23 +257,19 @@ export function LoginPage() {
                 type="button"
                 className="btn btn-outline btn-sm"
                 style={{ justifyContent: 'flex-start' }}
-                onClick={() => {
-                  setUsername(acc.username);
-                  setPassword(acc.password);
-                  setErrorMsg('');
-                }}
+                disabled={submitting}
+                onClick={(e) => handleSubmit(e, acc)}
               >
                 <span>
-                  {acc.label} (<code>{acc.username}</code>)
+                  {acc.label}
                 </span>
               </button>
             ))}
           </div>
           <div style={{ marginTop: 8, color: '#64748b', fontSize: '0.76rem' }}>
-            Mẹo demo đa vai trò: Mở nhiều tab trình duyệt — mỗi tab lưu phiên riêng qua{' '}
-            <code>sessionStorage</code> nên có thể chạy song song Phục vụ, Bếp, Quầy bar và Thu ngân.
+            Mở một tab mới cho mỗi vai trò để thao tác cùng lúc.
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

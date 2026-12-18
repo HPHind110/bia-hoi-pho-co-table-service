@@ -246,8 +246,9 @@ async function main() {
     await payForm.locator('select').selectOption('TRANSFER');
     await payForm.getByRole('button', { name: 'Điền đủ' }).click();
 
-    // Chờ Toast của bước Lập hóa đơn tắt (ghi nhận DEF-01: .toast-stack che nút góc dưới phải trong 3.8s)
-    await cashierPage.locator('.toast-item').waitFor({ state: 'hidden', timeout: 6000 }).catch(() => {});
+    // DEF-01: no waiting for the toast to disappear.
+    assert.equal(await cashierPage.locator('.toast-item').evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    assert.equal(await payForm.locator('input[type="number"]').inputValue(), '70000');
 
     const tPay = Date.now();
     await payForm.getByRole('button', { name: /Xác nhận thanh toán/ }).click();
@@ -260,6 +261,15 @@ async function main() {
     uiSyncMetrics.push(`Thu ngân thanh toán -> Phục vụ (Mobile) tự động thấy bàn Đang dọn (CLEANING): ${syncPaidToWaiterMs} ms`);
     assert.ok(syncPaidToWaiterMs <= 3000, `Độ trễ đồng bộ CLEANING vượt 3000ms: ${syncPaidToWaiterMs}ms`);
     log(`12. [NFR-02 UI] Đồng bộ Thu ngân thanh toán -> Phục vụ dọn bàn: ${syncPaidToWaiterMs} ms`);
+    const paper = await cashierPage.locator('.receipt-paper').innerText();
+    for (const expected of ['T1-01', 'Bia hơi Hà Nội', 'Lạc rang', '80.000', '10.000', '70.000', 'Chuyển khoản']) {
+      assert.ok(paper.includes(expected), expected);
+    }
+    assert.ok(!paper.includes('Đậu phụ rán'));
+    await cashierPage.emulateMedia({ media: 'print' });
+    assert.ok(await cashierPage.locator('.printable-receipt').isVisible());
+    await cashierPage.pdf({ path: path.join(EVIDENCE_DIR, 'receipt.pdf'), format: 'A5' });
+    await cashierPage.emulateMedia({ media: 'screen' });
     await cashierPage.screenshot({ path: path.join(SCREENSHOT_DIR, '08_cashier_invoice_print_desktop.png') });
 
     // 7. Phục vụ (Mobile) xác nhận dọn bàn (UC-14)
@@ -283,7 +293,7 @@ async function main() {
 
     log('=== TỔNG HỢP ĐO ĐỒNG BỘ TRÊN TRÌNH DUYỆT THẬT (NFR-02 UI) ===');
     for (const m of uiSyncMetrics) log(`  * ${m}`);
-    log('KẾT LUẬN: Toàn bộ luồng E2E 4 vai trò trên Chrome (Desktop + Mobile) ĐẠT 100%, 0 lỗi console/5xx.');
+    log('KẾT LUẬN: Toàn bộ luồng E2E 4 vai trò trên Chromium (Desktop + Mobile) ĐẠT 100%, 0 lỗi console/5xx.');
 
     fs.writeFileSync(path.join(EVIDENCE_DIR, 'log_b3_browser_e2e.txt'), logs.join('\n') + '\n', 'utf-8');
 

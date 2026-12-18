@@ -17,7 +17,7 @@ export function ProtectedRoute({ allowedRoles, children }) {
         <div className="card" style={{ maxWidth: 560, margin: '2rem auto' }}>
           <div className="alert alert-error">
             <div>
-              <strong>Truy cập bị từ chối (QT-09 – Phân quyền vai trò)</strong>
+              <strong>Truy cập bị từ chối</strong>
               <p style={{ margin: '0.35rem 0 0' }}>
                 Tài khoản <strong>{user.full_name}</strong> ({ROLE_LABELS[user.role]}) không có
                 quyền truy cập chức năng này.

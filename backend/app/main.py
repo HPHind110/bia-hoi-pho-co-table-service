@@ -28,7 +28,8 @@ _FIELD_VI = {"missing": "thiếu trường bắt buộc", "greater_than": "phả
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     created = init_db()
-    if created and os.environ.get("SEED_ON_START", "1") == "1":
+    mode = os.environ.get("APP_MODE", "PRODUCTION").upper()
+    if created and mode in {"DEMO", "DEVELOPMENT"} and os.environ.get("SEED_ON_START", "1") == "1":
         from scripts.seed import seed  # dữ liệu mẫu: tài khoản demo, 25 bàn, thực đơn
         seed()
         log.warning("Đã tạo database mới và dữ liệu mẫu tại %s", config.DB_PATH)

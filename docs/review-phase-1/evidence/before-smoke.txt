@@ -1,0 +1,18 @@
+[OK ] Đăng nhập waiter_demo                      HTTP 200 (mong đợi 200)
+[OK ] Đăng nhập kitchen_demo                     HTTP 200 (mong đợi 200)
+[OK ] Đăng nhập bar_demo                         HTTP 200 (mong đợi 200)
+[OK ] Đăng nhập cashier_demo                     HTTP 200 (mong đợi 200)
+[OK ] Danh sách bàn trống                        HTTP 200 (mong đợi 200)
+[OK ] Mở bàn T1-01                               HTTP 201 (mong đợi 201)
+[OK ] Gọi món (1 đồ uống + 1 đồ ăn)              HTTP 201 (mong đợi 201)
+[OK ] Quầy -> PREPARING (Bia hơi Hà Nội (cốc))   HTTP 200 (mong đợi 200)
+[OK ] Quầy -> READY (Bia hơi Hà Nội (cốc))       HTTP 200 (mong đợi 200)
+[OK ] Phục vụ Bia hơi Hà Nội (cốc)               HTTP 200 (mong đợi 200)
+[OK ] Bếp -> PREPARING (Lạc rang)                HTTP 200 (mong đợi 200)
+[OK ] Bếp -> READY (Lạc rang)                    HTTP 200 (mong đợi 200)
+[OK ] Phục vụ Lạc rang                           HTTP 200 (mong đợi 200)
+[OK ] Lập hóa đơn                                HTTP 201 (mong đợi 201)
+[OK ] Thanh toán 50,000đ                         HTTP 200 (mong đợi 200)
+[OK ] Dọn bàn -> AVAILABLE                       HTTP 200 (mong đợi 200)
+
+Hoàn tất luồng cốt lõi trên http://127.0.0.1:18215

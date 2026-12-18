@@ -41,6 +41,13 @@ MENU = [
 ]
 
 
+def sample_tables():
+    # Mỗi nhóm 5 bàn có 30 chỗ. Hai tầng lần lượt 90 và 60 chỗ.
+    sizes = (4, 6, 6, 8, 6)
+    return [(f"T{floor}-{i:02d}", f"Tầng {floor}", sizes[(i - 1) % len(sizes)])
+            for floor, count in ((1, 15), (2, 10)) for i in range(1, count + 1)]
+
+
 def seed(db_path: str | None = None) -> dict:
     init_db(db_path)
     password = os.environ.get("DEMO_PASSWORD", "123456")
@@ -57,8 +64,7 @@ def seed(db_path: str | None = None) -> dict:
                 )
             counts["users"] = len(DEMO_USERS)
         if conn.execute("SELECT COUNT(*) FROM tables").fetchone()[0] == 0:
-            rows = [(f"T1-{i:02d}", "Tầng 1", 6 if i % 3 == 0 else 4) for i in range(1, 16)]
-            rows += [(f"T2-{i:02d}", "Tầng 2", 8 if i % 5 == 0 else 4) for i in range(1, 11)]
+            rows = sample_tables()
             conn.executemany("INSERT INTO tables (code, area_name, capacity) VALUES (?, ?, ?)", rows)
             counts["tables"] = len(rows)
         if conn.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] == 0:

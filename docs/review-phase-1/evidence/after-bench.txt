@@ -1,0 +1,39 @@
+=== THÔNG TIN MÔI TRƯỜNG DEMO ===
+OS: Windows-11-10.0.26300-SP0 | CPU: Intel64 Family 6 Model 165 Stepping 2, GenuineIntel (12 logical cores) | RAM: 7.8 GB
+Python: 3.13.15 | FastAPI: 0.168.2 | Uvicorn: 0.58.0 | SQLite: 3.50.4
+
+OS: Windows-11-10.0.26300-SP0 | CPU: Intel64 Family 6 Model 165 Stepping 2, GenuineIntel (12 logical cores) | RAM: 7.8 GB
+Python: 3.13.15 | FastAPI: 0.168.2 | Uvicorn: 0.58.0 | SQLite: 3.50.4
+
+[Bài đo 1 — Tải đọc/polling 30 client đồng thời (20 vòng)]
+Máy chủ: http://127.0.0.1:18210 | Số client: 30 | Yêu cầu thành công: 1200 | Lỗi: 0 | Tổng thời gian: 7.29s
+Độ trễ (ms): Trung bình 5.1 | Trung vị 4.6 | p95 7.9 | p99 11.5 | Lớn nhất 16.7
+Tỷ lệ yêu cầu <= 2.000 ms (NFR-01): 100.00%
+
+[Bài đo 2 — Tải hỗn hợp 30 client đồng thời (15 luồng ghi toàn quy trình + 15 luồng polling)]
+Tổng yêu cầu: 519 (Ghi: 165, Đọc: 354) | Lỗi: 0 | Tổng thời gian: 3.49s
+Thao tác GHI (ms): Trung bình 104.5 | p95 576.8 | Lớn nhất 1447.1 | <=2s: 100.00%
+Thao tác ĐỌC (ms): Trung bình 31.1 | p95 65.1 | Lớn nhất 99.1 | <=2s: 100.00%
+Tổng hợp 30 client (ms): Trung bình 54.4 | p95 92.4 | Lớn nhất 1447.1 | <=2s: 100.00%
+
+OS: Windows-11-10.0.26300-SP0 | CPU: Intel64 Family 6 Model 165 Stepping 2, GenuineIntel (12 logical cores) | RAM: 7.8 GB
+Python: 3.13.15 | FastAPI: 0.168.2 | Uvicorn: 0.58.0 | SQLite: 3.50.4
+
+[Đo độ trễ đồng bộ trạng thái liên vai trò qua HTTP API với chu kỳ polling 2.0 giây (15 mẫu)]
+  01. Vòng 1: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1817.0 ms
+  02. Vòng 1: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1335.9 ms
+  03. Vòng 1: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :   217.5 ms
+  04. Vòng 2: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1448.1 ms
+  05. Vòng 2: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1641.6 ms
+  06. Vòng 2: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :  1915.0 ms
+  07. Vòng 3: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1359.6 ms
+  08. Vòng 3: Bếp báo READY -> Phục vụ thấy trạng thái READY           :   216.7 ms
+  09. Vòng 3: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :   493.8 ms
+  10. Vòng 4: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1279.3 ms
+  11. Vòng 4: Bếp báo READY -> Phục vụ thấy trạng thái READY           :  1064.4 ms
+  12. Vòng 4: Phục vụ gọi đồ uống -> Thu ngân thấy trên đơn            :  1013.1 ms
+  13. Vòng 5: Phục vụ gọi món -> Bếp thấy trên hàng đợi                :  1459.8 ms
+  14. Vòng 5: Bếp báo READY -> Phục vụ thấy trạng thái READY           :   466.2 ms
+  15. Vòng 5: Thu ngân lập hóa đơn -> Phục vụ thấy WAITING_PAYMENT     :   635.3 ms
+Tổng hợp (ms): Nhỏ nhất 216.7 | Trung bình 1090.9 | Trung vị 1279.3 | p95 1817.0 | Lớn nhất 1915.0
+Tỷ lệ đồng bộ <= 3.000 ms (NFR-02): 100.00%

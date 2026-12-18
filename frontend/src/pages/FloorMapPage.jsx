@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -27,7 +28,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 export function FloorMapPage() {
-  const { user, syncVersion, triggerRefresh } = useAuth();
+  const { user, triggerRefresh } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -52,22 +53,29 @@ export function FloorMapPage() {
   const [previewOrderData, setPreviewOrderData] = useState(null);
   const [previewInvoiceData, setPreviewInvoiceData] = useState(null);
 
-  const loadTables = useCallback(async () => {
+  const run = useAction();
+  const loadTables = async (active) => {
     try {
       setErrorMsg('');
       const list = await apiClient.listTables();
+      if (!active()) return;
       setAllTables(list);
+      setTransferModal(prev => {
+        if (!prev) return prev;
+        const source = list.find(t => t.id === prev.sourceTable.id);
+        return source?.status === TABLE_STATUS.OCCUPIED &&
+          source.active_order_id === prev.sourceTable.active_order_id ? prev : null;
+      });
+      setOpenModalTable(prev => prev && list.find(t => t.id === prev.id && t.status === TABLE_STATUS.AVAILABLE) || null);
+      setPreviewInvoiceData(prev => prev && list.some(t => t.id === prev.table.id &&
+        t.invoice_id === prev.invoice.id) ? prev : null);
+      setPreviewOrderData(prev => prev && list.some(t => t.id === prev.table.id &&
+        t.active_order_id === prev.order.id) ? prev : null);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (active()) setErrorMsg(err.message);
     }
-  }, []);
-
-  useEffect(() => {
-    loadTables();
-    // Đồng bộ trạng thái sơ đồ bàn mỗi 2 giây theo HuongDan_KetNoi_API.md mục 7 (NFR-02)
-    const timer = setInterval(loadTables, 2000);
-    return () => clearInterval(timer);
-  }, [loadTables, syncVersion]);
+  };
+  usePoll(loadTables, null);
 
   const filteredTables = allTables.filter((t) => {
     if (areaFilter !== 'ALL' && t.area_name !== areaFilter) return false;
@@ -97,12 +105,12 @@ export function FloorMapPage() {
     setOpenError('');
   };
 
-  const handleOpenTableSubmit = async (e) => {
+  const handleOpenTableSubmit = (e) => run(async () => {
     e.preventDefault();
     setOpenError('');
     const parsedGuest = Number(guestCount);
     if (!Number.isInteger(parsedGuest) || parsedGuest <= 0) {
-      setOpenError('Số lượng khách phải là số nguyên dương lớn hơn 0 (UC-05 – Ngoại lệ 3b).');
+      setOpenError('Số lượng khách phải là số nguyên dương lớn hơn 0.');
       return;
     }
     try {
@@ -113,13 +121,13 @@ export function FloorMapPage() {
       const openedCode = openModalTable.code;
       setOpenModalTable(null);
       triggerRefresh();
-      showToast(`Đã mở bàn ${openedCode} (Đơn #${res.order_id}) — UC-05.`, 'success');
+      showToast(`Đã mở bàn ${openedCode} (Đơn #${res.order_id}).`, 'success');
       navigate(`/orders/${res.order_id}`);
     } catch (err) {
       setOpenError(err.message);
-      if (err.status === 409) loadTables();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   // UC-06: Chuyển bàn & Gộp bàn
   const startTransferModal = (mode, sourceTable) => {
@@ -128,7 +136,7 @@ export function FloorMapPage() {
     setTransferError('');
   };
 
-  const handleTransferSubmit = async (e) => {
+  const handleTransferSubmit = (e) => run(async () => {
     e.preventDefault();
     setTransferError('');
     if (!targetTableId) {
@@ -138,13 +146,18 @@ export function FloorMapPage() {
     try {
       const targetIdNum = Number(targetTableId);
       const targetTbl = allTables.find((t) => t.id === targetIdNum);
+      if (!candidateTargetTables.some(t => t.id === targetIdNum)) {
+        setTransferError('Bàn đích đã thay đổi. Vui lòng chọn lại.');
+        setTargetTableId('');
+        return;
+      }
       if (transferModal.mode === 'TRANSFER') {
         await apiClient.transferTable({
           from_table_id: transferModal.sourceTable.id,
           to_table_id: targetIdNum,
         });
         showToast(
-          `Đã chuyển đơn từ ${transferModal.sourceTable.code} sang ${targetTbl?.code || targetIdNum} (UC-06).`,
+          `Đã chuyển đơn từ ${transferModal.sourceTable.code} sang ${targetTbl?.code || targetIdNum}.`,
           'success'
         );
       } else {
@@ -153,7 +166,7 @@ export function FloorMapPage() {
           target_table_id: targetIdNum,
         });
         showToast(
-          `Đã gộp toàn bộ món từ ${transferModal.sourceTable.code} sang ${targetTbl?.code || targetIdNum} (UC-06 – 1a).`,
+          `Đã gộp toàn bộ món từ ${transferModal.sourceTable.code} sang ${targetTbl?.code || targetIdNum}.`,
           'success'
         );
       }
@@ -161,24 +174,24 @@ export function FloorMapPage() {
       triggerRefresh();
     } catch (err) {
       setTransferError(err.message);
-      if (err.status === 409) loadTables();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   // UC-14: Xác nhận dọn bàn
-  const handleConfirmClean = async (table) => {
+  const handleConfirmClean = (table) => run(async () => {
     try {
       await apiClient.cleanTable(table.id);
       triggerRefresh();
-      showToast(`Bàn ${table.code} đã dọn xong và trở về trạng thái Trống (UC-14).`, 'success');
+      showToast(`Bàn ${table.code} đã dọn xong và trở về trạng thái Trống.`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
-      if (err.status === 409) loadTables();
+      if (err.status === 409) triggerRefresh();
     }
-  };
+  });
 
   // UC-04 (3a): Xem nhanh chi tiết đơn
-  const handleQuickPreview = async (table) => {
+  const handleQuickPreview = (table) => run(async () => {
     if (!table.active_order_id) return;
     try {
       const order = await apiClient.getOrder(table.active_order_id);
@@ -186,10 +199,10 @@ export function FloorMapPage() {
     } catch (err) {
       showToast(err.message, 'error');
     }
-  };
+  });
 
   // MANAGER xem hóa đơn (API_Contract mục 3: GET /api/invoices/{id})
-  const handleViewInvoice = async (table) => {
+  const handleViewInvoice = (table) => run(async () => {
     if (!table.invoice_id) return;
     try {
       const invoice = await apiClient.getInvoice(table.invoice_id);
@@ -197,7 +210,7 @@ export function FloorMapPage() {
     } catch (err) {
       showToast(err.message, 'error');
     }
-  };
+  });
 
   const renderTableCard = (table) => (
     <div key={table.id} className={`table-card status-${table.status}`}>
@@ -288,7 +301,7 @@ export function FloorMapPage() {
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              title="UC-04 (3a): Xem nhanh danh sách món hiện tại"
+              title="Xem nhanh danh sách món hiện tại"
               onClick={() => handleQuickPreview(table)}
             >
               <Eye size={14} />
@@ -303,7 +316,7 @@ export function FloorMapPage() {
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                title="UC-06: Chuyển sang bàn trống"
+                title="Chuyển sang bàn trống"
                 onClick={() => startTransferModal('TRANSFER', table)}
               >
                 <ArrowRightLeft size={13} /> Chuyển
@@ -311,7 +324,7 @@ export function FloorMapPage() {
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                title="UC-06 (1a): Gộp vào bàn đang phục vụ khác"
+                title="Gộp vào bàn đang phục vụ khác"
                 onClick={() => startTransferModal('MERGE', table)}
               >
                 <GitMerge size={13} /> Gộp
@@ -350,43 +363,23 @@ export function FloorMapPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-04</span>
-            <span className="uc-tag">UC-05</span>
-            <span className="uc-tag">UC-06</span>
-            <span className="uc-tag">UC-14</span>
-            Sơ Đồ & Trạng Thái Bàn (25 Bàn)
+
+            Sơ đồ 25 bàn
           </h1>
-          <p className="page-subtitle">
-            Vòng đời bàn (QT-01): Trống → Đang phục vụ → Chờ thanh toán → Đang dọn → Trống (tự động
-            đồng bộ mỗi 2 giây).
-          </p>
+          <p className="page-subtitle">Chọn tầng và trạng thái để tìm bàn. Mở bàn khi khách đến, xác nhận dọn khi khách rời đi.</p>
         </div>
       </div>
 
       {errorMsg && <div className="alert alert-error">{errorMsg}</div>}
 
       <div className="stats-row">
-        <div
-          className={`stat-card ${statusFilter === 'ALL' ? 'selected' : ''}`}
-          onClick={() => setStatusFilter('ALL')}
-        >
-          <div>
-            <div className="stat-label">Tổng số bàn</div>
-            <div className="stat-value">{stats.ALL}</div>
-          </div>
-        </div>
-        {Object.values(TABLE_STATUS).map((st) => (
-          <div
-            key={st}
+        {['ALL', ...Object.values(TABLE_STATUS)].map(st => (
+          <button type="button" key={st} aria-pressed={statusFilter === st}
             className={`stat-card ${statusFilter === st ? 'selected' : ''}`}
-            onClick={() => setStatusFilter(st)}
-          >
-            <div>
-              <div className="stat-label">{TABLE_STATUS_LABELS[st]}</div>
-              <div className="stat-value">{stats[st]}</div>
-            </div>
-            <TableStatusBadge status={st} />
-          </div>
+            onClick={() => setStatusFilter(st)}>
+            <span className="stat-label">{st === 'ALL' ? 'Tất cả' : TABLE_STATUS_LABELS[st]}</span>
+            <span className="stat-value">{stats[st]}</span>
+          </button>
         ))}
       </div>
 
@@ -433,7 +426,7 @@ export function FloorMapPage() {
       {filteredTables.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
           <p style={{ margin: '0 0 0.75rem', fontWeight: 600 }}>
-            Không có bàn nào khớp với điều kiện lọc hiện tại (UC-04 – Ngoại lệ 4a).
+            Không có bàn nào khớp với điều kiện lọc hiện tại.
           </p>
           <button
             type="button"
@@ -470,7 +463,7 @@ export function FloorMapPage() {
         <div className="modal-backdrop" onClick={() => setOpenModalTable(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Mở Bàn {openModalTable.code} — UC-05</h3>
+              <h3 className="modal-title">Mở Bàn {openModalTable.code}</h3>
             </div>
             {openError && (
               <div className="alert alert-error">
@@ -524,8 +517,8 @@ export function FloorMapPage() {
             <div className="modal-header">
               <h3 className="modal-title">
                 {transferModal.mode === 'TRANSFER'
-                  ? `Chuyển Bàn Từ ${transferModal.sourceTable.code} Sang Bàn Trống (UC-06)`
-                  : `Gộp Bàn ${transferModal.sourceTable.code} Vào Bàn Đang Phục Vụ (UC-06 – 1a)`}
+                  ? `Chuyển Bàn Từ ${transferModal.sourceTable.code} Sang Bàn Trống`
+                  : `Gộp Bàn ${transferModal.sourceTable.code} Vào Bàn Đang Phục Vụ`}
               </h3>
             </div>
             {transferError && (
@@ -538,13 +531,13 @@ export function FloorMapPage() {
               <div className="alert alert-info">
                 {transferModal.mode === 'TRANSFER' ? (
                   <div>
-                    <strong>QT-05:</strong> Chuyển đơn hàng từ{' '}
+                    <strong>Lưu ý</strong> Chuyển đơn hàng từ{' '}
                     <strong>{transferModal.sourceTable.code}</strong> sang bàn đích đang{' '}
                     <strong>Trống</strong>; bàn nguồn trở về Trống.
                   </div>
                 ) : (
                   <div>
-                    <strong>QT-05:</strong> Chuyển toàn bộ dòng món và cộng số khách từ{' '}
+                    <strong>Lưu ý</strong> Chuyển toàn bộ dòng món và cộng số khách từ{' '}
                     <strong>{transferModal.sourceTable.code}</strong> sang đơn của bàn đích đang{' '}
                     <strong>Đang phục vụ</strong>; đóng đơn nguồn (MERGED) và trả bàn nguồn về Trống.
                   </div>
@@ -590,7 +583,7 @@ export function FloorMapPage() {
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                Thông Tin Nhanh Bàn {previewOrderData.table.code} (UC-04 – 3a)
+                Thông Tin Nhanh Bàn {previewOrderData.table.code}
               </h3>
             </div>
             <div style={{ fontSize: '0.86rem', marginBottom: 10 }}>

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { AlertCircle, Edit3, Lock, Unlock, UserPlus } from 'lucide-react';
 import { ROLES, ROLE_LABELS } from '../constants/domainConstants.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,7 +7,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 export function AccountsPage() {
-  const { user, syncVersion, triggerRefresh } = useAuth();
+  const { user, triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [accounts, setAccounts] = useState([]);
@@ -22,19 +23,18 @@ export function AccountsPage() {
     role: ROLES.WAITER,
   });
 
-  const loadAccounts = useCallback(async () => {
+  const run = useAction();
+  const loadAccounts = async (active) => {
     try {
       setPageError('');
       const list = await apiClient.listUsers();
+      if (!active()) return;
       setAccounts(list);
     } catch (err) {
-      setPageError(err.message);
+      if (active()) setPageError(err.message);
     }
-  }, []);
-
-  useEffect(() => {
-    loadAccounts();
-  }, [loadAccounts, syncVersion]);
+  };
+  usePoll(loadAccounts, null, 5000);
 
   const openCreateModal = () => {
     setForm({ full_name: '', username: '', password: '', role: ROLES.WAITER });
@@ -55,13 +55,13 @@ export function AccountsPage() {
     setModalMode('EDIT');
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => run(async () => {
     e.preventDefault();
     setFormError('');
     try {
       if (modalMode === 'CREATE') {
         if (form.password.length < 6) {
-          setFormError('Mật khẩu phải có ít nhất 6 ký tự theo chuẩn API B1.');
+          setFormError('Mật khẩu phải có ít nhất 6 ký tự.');
           return;
         }
         await apiClient.createUser({
@@ -70,7 +70,7 @@ export function AccountsPage() {
           full_name: form.full_name.trim(),
           role: form.role,
         });
-        showToast(`Đã tạo tài khoản "${form.username}" thành công (UC-03).`, 'success');
+        showToast(`Đã tạo tài khoản "${form.username}" thành công.`, 'success');
       } else if (modalMode === 'EDIT' && editingAccount) {
         // PATCH /api/users/{id} theo API_Contract: full_name?, role?, is_active?
         const patch = {};
@@ -92,35 +92,32 @@ export function AccountsPage() {
     } catch (err) {
       setFormError(err.message);
     }
-  };
+  });
 
-  const handleToggleActive = async (acc) => {
+  const handleToggleActive = (acc) => run(async () => {
     const nextActive = !acc.is_active;
     try {
       await apiClient.updateUser(acc.id, { is_active: nextActive });
       showToast(
         nextActive
           ? `Đã mở khóa tài khoản "${acc.username}".`
-          : `Đã khóa tài khoản "${acc.username}" (áp dụng ngay ở request kế tiếp — QT-09).`,
+          : `Đã khóa tài khoản "${acc.username}".`,
         'info'
       );
       triggerRefresh();
     } catch (err) {
       showToast(err.message, 'error');
     }
-  };
+  });
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-03</span> Quản Lý Tài Khoản & Phân Quyền
+            Tài khoản nhân viên
           </h1>
-          <p className="page-subtitle">
-            GET/POST/PATCH <code>/api/users</code> • Tạo mới, cập nhật vai trò và khóa/mở khóa tài
-            khoản (QT-09).
-          </p>
+          <p className="page-subtitle">Tạo tài khoản nhân viên, phân vai trò hoặc khóa quyền truy cập.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openCreateModal}>
           <UserPlus size={16} /> Thêm tài khoản mới
@@ -205,8 +202,8 @@ export function AccountsPage() {
             <div className="modal-header">
               <h3 className="modal-title">
                 {modalMode === 'CREATE'
-                  ? 'Thêm Tài Khoản Nhân Viên Mới (UC-03)'
-                  : `Cập Nhật Tài Khoản: ${editingAccount?.username}`}
+                  ? 'Thêm tài khoản nhân viên'
+                  : `Cập nhật tài khoản: ${editingAccount?.username}`}
               </h3>
             </div>
 
@@ -258,12 +255,13 @@ export function AccountsPage() {
                 <label className="form-label">Vai trò phân quyền *</label>
                 <select
                   className="select"
+                  disabled={editingAccount?.id === user?.id}
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
                 >
                   {Object.values(ROLES).map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]} ({r})
+                      {ROLE_LABELS[r]}
                     </option>
                   ))}
                 </select>

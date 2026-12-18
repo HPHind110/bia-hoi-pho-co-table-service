@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { OperationScope } from '../context/Operations.jsx';
+import { DEVELOPMENT } from '../config/runtime.js';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Beer,
@@ -16,91 +18,24 @@ import {
 } from 'lucide-react';
 import { getApiConfig, saveApiConfig } from '../config/apiConfig.js';
 import {
-  ITEM_STATUS,
   ROLES,
   ROLE_LABELS,
-  TABLE_STATUS,
 } from '../constants/domainConstants.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 export function AppShell({ children }) {
-  const { user, logout, syncVersion, triggerRefresh } = useAuth();
+  const { user, logout, triggerRefresh } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [counts, setCounts] = useState({
-    readyToServe: 0,
-    cookingQueue: 0,
-    waitingPayment: 0,
-    cleaningTables: 0,
-    cancelableExceptionItems: 0,
-  });
   const [showApiModal, setShowApiModal] = useState(false);
   const [apiCfg, setApiCfg] = useState(getApiConfig());
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadBadges() {
-      if (!user) return;
-      const next = {
-        readyToServe: 0,
-        cookingQueue: 0,
-        waitingPayment: 0,
-        cleaningTables: 0,
-        cancelableExceptionItems: 0,
-      };
-      try {
-        if ([ROLES.WAITER, ROLES.CASHIER, ROLES.MANAGER].includes(user.role)) {
-          const tables = await apiClient.listTables();
-          next.waitingPayment = tables.filter(
-            (t) => t.status === TABLE_STATUS.WAITING_PAYMENT
-          ).length;
-          next.cleaningTables = tables.filter((t) => t.status === TABLE_STATUS.CLEANING).length;
-
-          // Tra cứu món READY (cho WAITER) hoặc PREPARING/READY (cho MANAGER) từ các bàn đang OCCUPIED đúng API Contract mục 5
-          const occupiedWithOrder = tables.filter(
-            (t) => t.status === TABLE_STATUS.OCCUPIED && t.active_order_id
-          );
-          if (occupiedWithOrder.length > 0 && [ROLES.WAITER, ROLES.MANAGER].includes(user.role)) {
-            const orders = await Promise.all(
-              occupiedWithOrder.map((t) => apiClient.getOrder(t.active_order_id).catch(() => null))
-            );
-            orders.filter(Boolean).forEach((ord) => {
-              (ord.items || []).forEach((it) => {
-                if (it.status === ITEM_STATUS.READY) next.readyToServe += 1;
-                if ([ITEM_STATUS.PREPARING, ITEM_STATUS.READY].includes(it.status)) {
-                  next.cancelableExceptionItems += 1;
-                }
-              });
-            });
-          }
-        }
-        if (user.role === ROLES.KITCHEN) {
-          const defaultCat = user.username.toLowerCase().includes('bar') ? 'DRINK' : 'FOOD';
-          const queue = await apiClient.listKitchenItems(defaultCat);
-          next.cookingQueue = queue.length;
-        }
-        if (active) setCounts(next);
-      } catch {
-        // Bỏ qua lỗi badge nền
-      }
-    }
-
-    loadBadges();
-    // Polling nhẹ 3 giây cho badge điều hướng (cùng chuẩn NFR-02)
-    const timer = setInterval(loadBadges, 3000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [user, syncVersion]);
-
   const handleLogout = async () => {
     await logout();
-    showToast('Đã đăng xuất khỏi hệ thống (UC-02).', 'info');
+    showToast('Đã đăng xuất khỏi hệ thống.', 'info');
     navigate('/login', { replace: true });
   };
 
@@ -147,11 +82,6 @@ export function AppShell({ children }) {
             >
               <LayoutGrid size={16} />
               <span>Sơ đồ bàn</span>
-              {user.role === ROLES.WAITER && counts.cleaningTables > 0 && (
-                <span className="nav-badge" title="Bàn đang chờ dọn (UC-14)">
-                  {counts.cleaningTables}
-                </span>
-              )}
             </NavLink>
           )}
 
@@ -162,9 +92,6 @@ export function AppShell({ children }) {
             >
               <Bell size={16} />
               <span>Món xong chờ bưng</span>
-              {counts.readyToServe > 0 && (
-                <span className="nav-badge">{counts.readyToServe}</span>
-              )}
             </NavLink>
           )}
 
@@ -175,9 +102,6 @@ export function AppShell({ children }) {
             >
               <ChefHat size={16} />
               <span>Hàng đợi Bếp/Quầy</span>
-              {counts.cookingQueue > 0 && (
-                <span className="nav-badge">{counts.cookingQueue}</span>
-              )}
             </NavLink>
           )}
 
@@ -198,9 +122,6 @@ export function AppShell({ children }) {
             >
               <Receipt size={16} />
               <span>Hóa đơn & Thanh toán</span>
-              {counts.waitingPayment > 0 && (
-                <span className="nav-badge">{counts.waitingPayment}</span>
-              )}
             </NavLink>
           )}
 
@@ -212,9 +133,6 @@ export function AppShell({ children }) {
               >
                 <ShieldAlert size={16} />
                 <span>Hủy món ngoại lệ</span>
-                {counts.cancelableExceptionItems > 0 && (
-                  <span className="nav-badge">{counts.cancelableExceptionItems}</span>
-                )}
               </NavLink>
               <NavLink
                 to="/accounts"
@@ -228,7 +146,7 @@ export function AppShell({ children }) {
         </nav>
 
         <div className="topbar-right">
-          <button
+          {DEVELOPMENT && <button
             type="button"
             className={`mode-pill ${apiCfg.mode === 'LIVE_API' ? 'live' : ''}`}
             onClick={() => setShowApiModal(true)}
@@ -236,7 +154,7 @@ export function AppShell({ children }) {
           >
             <Database size={13} />
             <span>{apiCfg.mode === 'LIVE_API' ? 'LIVE API (B1)' : 'MOCK DATA'}</span>
-          </button>
+          </button>}
 
           <div className="user-chip">
             <span className="user-chip-name">{user.full_name}</span>
@@ -247,7 +165,7 @@ export function AppShell({ children }) {
             type="button"
             className="btn btn-outline btn-sm"
             onClick={handleLogout}
-            title="UC-02: Đăng xuất hệ thống"
+            title="Đăng xuất hệ thống"
           >
             <LogOut size={15} />
             <span>Đăng xuất</span>
@@ -255,9 +173,9 @@ export function AppShell({ children }) {
         </div>
       </header>
 
-      <main className="main-container">{children}</main>
+      <main className="main-container"><OperationScope>{children}</OperationScope></main>
 
-      {showApiModal && (
+      {DEVELOPMENT && showApiModal && (
         <div className="modal-backdrop" onClick={() => setShowApiModal(false)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">

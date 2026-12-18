@@ -1,6 +1,7 @@
 import { getApiConfig } from '../config/apiConfig.js';
 import { ERROR_CODES } from '../constants/domainConstants.js';
-import { ApiError, mockBackend, resetMockDatabase, subscribeMockSync } from '../mocks/mockBackendEngine.js';
+import { ApiError } from './ApiError.js';
+import { mockBackend, resetMockDatabase, subscribeMockSync } from '../mocks/mockBackendEngine.js';
 
 const TOKEN_KEY = 'bhpc_token';
 const USER_KEY = 'bhpc_user';
@@ -14,6 +15,19 @@ function getSessionStorage() {
   return null;
 }
 
+let offline = false;
+const listeners = new Set();
+export function subscribeConnection(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+export const isOffline = () => offline;
+function markOffline(value) {
+  if (offline === value) return;
+  offline = value;
+  listeners.forEach(fn => fn());
+}
+
 let memorySession = { token: null, user: null, expires_at: null };
 const authRevokedListeners = new Set();
 
@@ -23,7 +37,7 @@ export function onAuthRevoked(listener) {
 }
 
 function emitAuthRevoked(err) {
-  clearStoredSession();
+  clearStoredSession(true);
   authRevokedListeners.forEach((fn) => fn(err));
 }
 
@@ -54,9 +68,12 @@ export function saveStoredSession({ token, user, expires_at }) {
   }
 }
 
-export function clearStoredSession() {
+export function clearStoredSession(keepDrafts = false) {
   const ss = getSessionStorage();
   if (ss) {
+    for (const key of Object.keys(ss)) {
+      if (key.startsWith('bhpc_receipts_') || (!keepDrafts && key.startsWith('bhpc_cart_'))) ss.removeItem(key);
+    }
     ss.removeItem(TOKEN_KEY);
     ss.removeItem(USER_KEY);
     ss.removeItem(EXPIRES_KEY);
@@ -78,7 +95,7 @@ function handleAuthErrorIfNeeded(err, isLoginRequest) {
 
 async function httpRequest(
   path,
-  { method = 'GET', body = undefined, skipAuthHeader = false, skipAuthRedirect = false } = {}
+  { method = 'GET', body = undefined, skipAuthHeader = false, skipAuthRedirect = false, signal } = {}
 ) {
   const { baseUrl } = getApiConfig();
   const token = getStoredToken();
@@ -90,23 +107,33 @@ async function httpRequest(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  let response;
+  let response, text;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 5000 : 15000);
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
+      signal: controller.signal,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+    text = await response.text();
+    if ([502, 503, 504].includes(response.status)) throw new Error();
+    markOffline(false);
   } catch {
-    throw new ApiError(
-      503,
-      'NETWORK_UNREACHABLE',
-      `Không thể kết nối tới máy chủ Backend B1 (${baseUrl || window.location.origin}). Kiểm tra xem 'python run.py' đã chạy chưa hoặc chuyển sang chế độ MOCK DATA trên thanh công cụ.`
-    );
+    if (signal?.aborted) throw new ApiError(0, 'CANCELLED', 'Đã chuyển màn hình.');
+    markOffline(true);
+    throw new ApiError(503, 'NETWORK_UNREACHABLE', method === 'GET' || skipAuthHeader
+      ? 'Mất kết nối máy chủ. Đang thử kết nối lại…'
+      : 'Chưa biết thao tác đã thành công chưa. Kiểm tra dữ liệu trước khi gửi lại.');
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    clearTimeout(timer);
   }
 
   let payload = null;
-  const text = await response.text();
   if (text) {
     try {
       payload = JSON.parse(text);
@@ -119,9 +146,9 @@ async function httpRequest(
     const err = new ApiError(
       response.status,
       payload?.error_code || `HTTP_${response.status}`,
-      payload?.message || `Lỗi máy chủ (${response.status})`
+      String(payload?.message || 'Máy chủ không thể xử lý yêu cầu.').replace(/ \((PENDING|PREPARING|READY|SERVED|CANCELLED)\)/g, '')
     );
-    handleAuthErrorIfNeeded(err, skipAuthRedirect);
+    if (token === getStoredToken()) handleAuthErrorIfNeeded(err, skipAuthRedirect);
     throw err;
   }
 
@@ -274,9 +301,9 @@ export const apiClient = {
   },
 
   // 13. UC-07/08/10/12: GET /api/orders/{id}
-  async getOrder(orderId) {
+  async getOrder(orderId, signal) {
     const id = Number(orderId);
-    if (isLiveMode()) return httpRequest(`/api/orders/${id}`);
+    if (isLiveMode()) return httpRequest(`/api/orders/${id}`, { signal });
     return callMock(() => mockBackend.getOrderDetail(getStoredToken(), id));
   },
 
@@ -356,9 +383,9 @@ export const apiClient = {
   },
 
   // 21. UC-12/13: GET /api/invoices/{id}
-  async getInvoice(invoiceId) {
+  async getInvoice(invoiceId, signal) {
     const id = Number(invoiceId);
-    if (isLiveMode()) return httpRequest(`/api/invoices/${id}`);
+    if (isLiveMode()) return httpRequest(`/api/invoices/${id}`, { signal });
     return callMock(() => mockBackend.getInvoice(getStoredToken(), id));
   },
 

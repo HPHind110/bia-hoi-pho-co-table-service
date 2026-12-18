@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction, occupiedOrders } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, CheckCircle2 } from 'lucide-react';
 import {
   ITEM_STATUS,
   MENU_CATEGORY_LABELS,
-  TABLE_STATUS,
   formatTime,
 } from '../constants/domainConstants.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -17,27 +17,19 @@ import { apiClient } from '../services/apiClient.js';
  * Món READY không nằm trong /api/kitchen/items -> Phục vụ tổng hợp từ các bàn OCCUPIED qua GET /api/orders/{id}.
  */
 export function ReadyItemsPage() {
-  const { syncVersion, triggerRefresh } = useAuth();
+  const { triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [readyItems, setReadyItems] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadReady = useCallback(async () => {
+  const run = useAction();
+  const loadReady = async (active) => {
     try {
       setErrorMsg('');
-      const tables = await apiClient.listTables({ status: TABLE_STATUS.OCCUPIED });
-      const withOrders = tables.filter((t) => t.active_order_id);
-      const orders = await Promise.all(
-        withOrders.map((t) =>
-          apiClient
-            .getOrder(t.active_order_id)
-            .then((ord) => ({ table: t, order: ord }))
-            .catch(() => null)
-        )
-      );
+      const orders = await occupiedOrders(active);
       const collected = [];
-      orders.filter(Boolean).forEach(({ table, order }) => {
+      orders.forEach(({ table, order }) => {
         (order.items || [])
           .filter((it) => it.status === ITEM_STATUS.READY)
           .forEach((it) => {
@@ -49,44 +41,36 @@ export function ReadyItemsPage() {
           });
       });
       collected.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      if (!active()) return;
       setReadyItems(collected);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (active()) setErrorMsg(err.message);
     }
-  }, []);
+  };
+  usePoll(loadReady, null);
 
-  useEffect(() => {
-    loadReady();
-    const timer = setInterval(loadReady, 2000);
-    return () => clearInterval(timer);
-  }, [loadReady, syncVersion]);
-
-  const handleConfirmServed = async (item) => {
+  const handleConfirmServed = (item) => run(async () => {
     try {
       await apiClient.serveItem(item.id);
       triggerRefresh();
-      await loadReady();
       showToast(
-        `Đã xác nhận mang "${item.name}" ra bàn ${item.table_code} (UC-10).`,
+        `Đã xác nhận mang "${item.name}" ra bàn ${item.table_code}.`,
         'success'
       );
     } catch (err) {
       showToast(err.message, 'error');
-      loadReady();
+      triggerRefresh();
     }
-  };
+  });
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-10</span> Món Đã Xong Chờ Mang Ra Bàn
+            Món đã xong
           </h1>
-          <p className="page-subtitle">
-            Tự động tổng hợp mọi món trạng thái <strong>READY</strong> từ các bàn đang phục vụ
-            (đồng bộ mỗi 2 giây).
-          </p>
+          <p className="page-subtitle">Kiểm tra đúng bàn và số lượng trước khi xác nhận đã phục vụ.</p>
         </div>
       </div>
 
@@ -99,7 +83,7 @@ export function ReadyItemsPage() {
             Hiện không có món nào đang chờ bưng ra bàn.
           </p>
           <p style={{ color: '#64748b', fontSize: '0.86rem', margin: 0 }}>
-            Khi Bếp hoặc Quầy bar bấm &ldquo;Đã xong (READY)&rdquo; ở UC-09, món sẽ tự động hiển thị tại đây.
+            Khi Bếp hoặc Quầy bar bấm &ldquo;Đã xong&rdquo;, món sẽ tự động hiển thị tại đây.
           </p>
         </div>
       ) : (

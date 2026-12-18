@@ -1,26 +1,9 @@
-# B2 Frontend — Hệ Thống Quản Lý Phục Vụ Bàn (Nhà Hàng Bia Hơi Phố Cổ)
+# Frontend Bia Hơi Phố Cổ
 
-Phân hệ giao diện người dùng (**B2 – Frontend**) xây dựng bằng **React 18 + Vite 6 + React Router v6 (`HashRouter`)**, tích hợp chuẩn 100% với **22 endpoint** trong `API_Contract.md` (A2) và **Backend FastAPI** (B1).
+Ở thư mục này chạy `npm ci` để cài đúng lockfile. `npm run dev` mở Vite development, mặc định kết nối máy chủ cùng hostname cổng 8000. Chỉ ở development mới có nút cấu hình API và MOCK.
 
-## 1. Chạy Tích Hợp Với Backend B1
+- `npm run build:demo` tạo `dist` dành cho hai script khởi động. Đăng nhập nhanh, mỗi tab một vai trò, dùng API cùng origin.
+- `npm run build` tạo `dist-production`. Vite thay nguồn dữ liệu giả và danh sách tài khoản demo bằng module liveOnly.
+- `npm test` chạy B2 mock trong Node. Dùng [runner ở gốc repo](../README.md) cho B2 LIVE và B3 trên DB cô lập.
 
-```powershell
-# Chạy Vite Dev (tự kết nối Backend B1 tại http://localhost:8000)
-cd frontend
-npm install
-npm run dev
-
-# Hoặc build tĩnh để Backend B1 phục vụ cùng origin (http://localhost:8000/)
-npm run build
-# Sau đó ở thư mục backend/: $env:FRONTEND_DIR="..\frontend\dist"; python run.py
-```
-
-## 2. Chạy Kiểm Thử Tự Động B2
-```powershell
-npm test                                               # Chạy 4 bộ test luồng UC-01..UC-14 ở chế độ Mock
-$env:LIVE_TEST_URL="http://localhost:8000"; npm test   # Chạy trực tiếp kiểm chứng tích hợp vào Backend B1
-```
-
-## 3. Tài Liệu Bàn Giao Của B2
-- Bảng ánh xạ Màn hình ↔ Use Case ↔ Endpoint B1 (gửi B3): [02-b2-screen-usecase-traceability.md](../docs/b2-frontend/02-b2-screen-usecase-traceability.md)
-- Hướng dẫn chạy & Bản nháp báo cáo B2: [03-b2-guide-and-report-draft.md](../docs/b2-frontend/03-b2-guide-and-report-draft.md)
+Các báo cáo B2 trước đợt này giữ để truy vết. Tham khảo [thay đổi giai đoạn 1](../docs/review-phase-1/REVIEW.md) trước khi trình bày.

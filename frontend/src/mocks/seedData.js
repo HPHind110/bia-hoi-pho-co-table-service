@@ -29,7 +29,7 @@ export function createInitialSeedState() {
       id: tableId++,
       code: `T1-${String(i).padStart(2, '0')}`,
       area_name: 'Tầng 1',
-      capacity: i % 3 === 0 ? 6 : 4,
+      capacity: [4, 6, 6, 8, 6][(i - 1) % 5],
       status: TABLE_STATUS.AVAILABLE,
     });
   }
@@ -38,7 +38,7 @@ export function createInitialSeedState() {
       id: tableId++,
       code: `T2-${String(i).padStart(2, '0')}`,
       area_name: 'Tầng 2',
-      capacity: i % 5 === 0 ? 8 : 4,
+      capacity: [4, 6, 6, 8, 6][(i - 1) % 5],
       status: TABLE_STATUS.AVAILABLE,
     });
   }

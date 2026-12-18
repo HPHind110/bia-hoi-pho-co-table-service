@@ -47,10 +47,10 @@ export function InvoicePrintModal({ order, invoice, tableCode, discountPreview =
         <div className="modal-header no-print">
           <h3 className="modal-title">
             {isPaid
-              ? 'Hóa Đơn Thanh Toán Chính Thức (UC-13)'
+              ? 'Hóa đơn thanh toán'
               : invoice
-              ? 'Hóa Đơn Chưa Thanh Toán (UC-12)'
-              : 'Phiếu Tạm Tính (UC-12 – 3a)'}
+              ? 'Hóa đơn chưa thanh toán'
+              : 'Phiếu tạm tính'}
           </h3>
           <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>
             <X size={16} />

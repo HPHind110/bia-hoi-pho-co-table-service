@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -12,7 +13,7 @@ import { ItemStatusBadge, TableStatusBadge } from '../components/StatusBadge.jsx
 import {
   INVOICE_STATUS,
   INVOICE_STATUS_LABELS,
-  ITEM_STATUS,
+  ITEM_STATUS, ITEM_STATUS_LABELS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   TABLE_STATUS,
@@ -25,18 +26,25 @@ import { apiClient } from '../services/apiClient.js';
 
 export function BillingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { syncVersion, triggerRefresh } = useAuth();
+  const { user, triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [billableTables, setBillableTables] = useState([]);
-  const [selectedTableId, setSelectedTableId] = useState(
-    searchParams.get('tableId') ? Number(searchParams.get('tableId')) : null
-  );
-  const [order, setOrder] = useState(null);
-  const [invoice, setInvoice] = useState(null);
-
-  // Lưu lịch sử hóa đơn vừa thanh toán trong phiên Thu ngân để xem/in lại tiện lợi
-  const [sessionPaidReceipts, setSessionPaidReceipts] = useState([]);
+  const run = useAction();
+  const selectedTableId = Number(searchParams.get('tableId')) || null;
+  const [detail, setDetail] = useState(null);
+  const selectedTable = billableTables.find(t => t.id === selectedTableId);
+  const valid = selectedTable && selectedTable.id === detail?.order.table_id &&
+    selectedTable.active_order_id === detail?.order.id;
+  const order = valid ? detail.order : null;
+  const invoice = valid ? detail.invoice : null;
+  const identity = useRef('');
+  const [readError, setReadError] = useState('');
+  const receiptKey = 'bhpc_receipts_' + user.id;
+  const [sessionPaidReceipts, setSessionPaidReceipts] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(receiptKey)) || []; }
+    catch { return []; }
+  });
 
   const [discountInput, setDiscountInput] = useState('0');
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS.CASH);
@@ -44,66 +52,53 @@ export function BillingPage() {
   const [actionError, setActionError] = useState('');
   const [receiptModalData, setReceiptModalData] = useState(null);
 
-  const loadBillableTables = useCallback(async () => {
+  // Publish one matched order/invoice snapshot. Never display the previous table while loading.
+  usePoll(async (active, signal) => {
     try {
       const tables = await apiClient.listTables();
-      const active = tables.filter((t) =>
-        [TABLE_STATUS.OCCUPIED, TABLE_STATUS.WAITING_PAYMENT].includes(t.status)
-      );
-      setBillableTables(active);
-      setSelectedTableId((prev) => {
-        if (prev && active.some((t) => t.id === prev)) return prev;
-        return active[0]?.id || null;
-      });
-    } catch (err) {
-      setActionError(err.message);
-    }
-  }, []);
-
-  const selectedTable = billableTables.find((t) => t.id === selectedTableId) || null;
-
-  const loadSelectedDetails = useCallback(async () => {
-    if (!selectedTable || !selectedTable.active_order_id) {
-      setOrder(null);
-      setInvoice(null);
-      return;
-    }
-    try {
-      const ord = await apiClient.getOrder(selectedTable.active_order_id);
-      setOrder(ord);
-      const invId = selectedTable.invoice_id || ord.invoice_id;
-      if (invId) {
-        const inv = await apiClient.getInvoice(invId);
-        setInvoice(inv);
-        setPaidAmountInput((prev) => (prev === '' ? String(inv.total_amount) : prev));
-      } else {
-        setInvoice(null);
+      if (!active()) return;
+      const available = tables.filter(t => [TABLE_STATUS.OCCUPIED, TABLE_STATUS.WAITING_PAYMENT].includes(t.status));
+      setBillableTables(available);
+      setReadError('');
+      const table = available.find(t => t.id === selectedTableId);
+      if (!table?.active_order_id) {
+        setDetail(null);
+        if (!selectedTableId && available.length) setSearchParams({ tableId: String(available[0].id) }, { replace: true });
+        return;
       }
+      const ord = await apiClient.getOrder(table.active_order_id, signal);
+      if (!active()) return;
+      const inv = ord.invoice_id ? await apiClient.getInvoice(ord.invoice_id, signal) : null;
+      if (!active()) return;
+      if (ord.table_id !== table.id || !['OPEN', 'CHECKOUT'].includes(ord.status) ||
+          (ord.status === 'CHECKOUT') !== Boolean(inv) ||
+          (inv && (inv.order_id !== ord.id || inv.table_id !== table.id || inv.status === INVOICE_STATUS.PAID))) {
+        setDetail(null);
+        return;
+      }
+      const next = [table.id, ord.id, inv?.id].join('/');
+      if (identity.current !== next) {
+        identity.current = next;
+        setPaidAmountInput(inv ? String(inv.total_amount) : '');
+        setDiscountInput('0');
+        setPaymentMethod(PAYMENT_METHODS.CASH);
+        setActionError('');
+      }
+      setDetail({ order: ord, invoice: inv });
     } catch (err) {
-      setActionError(err.message);
+      if (active()) { setReadError(err.message); setDetail(null); }
     }
-  }, [selectedTable]);
+  }, selectedTableId);
 
-  useEffect(() => {
-    loadBillableTables();
-    const timer = setInterval(loadBillableTables, 2000);
-    return () => clearInterval(timer);
-  }, [loadBillableTables, syncVersion]);
-
-  useEffect(() => {
-    loadSelectedDetails();
-  }, [loadSelectedDetails, syncVersion]);
-
-  const handleSelectTable = (tblId) => {
-    setSelectedTableId(tblId);
-    setSearchParams({ tableId: String(tblId) });
-    setActionError('');
-    setDiscountInput('0');
-    setPaidAmountInput('');
+  const handleSelectTable = (id) => {
+    if (selectedTableId === id) return;
+    identity.current = '';
+    setDetail(null);
+    setSearchParams({ tableId: String(id) });
   };
 
   // UC-12: Lập hóa đơn (POST /api/orders/{id}/invoice)
-  const handleCreateInvoice = async (e) => {
+  const handleCreateInvoice = (e) => run(async () => {
     e.preventDefault();
     if (!order) return;
     setActionError('');
@@ -114,25 +109,22 @@ export function BillingPage() {
     }
     try {
       const createdInv = await apiClient.createInvoice(order.id, discount);
-      setInvoice(createdInv);
-      setPaidAmountInput(String(createdInv.total_amount));
-      await loadBillableTables();
+      setDetail(null);
       triggerRefresh();
       showToast(
-        `Đã lập hóa đơn ${createdInv.invoice_code} — Bàn ${selectedTable?.code} chuyển sang Chờ thanh toán (UC-12).`,
+        `Đã lập hóa đơn ${createdInv.invoice_code} — Bàn ${selectedTable?.code} chuyển sang Chờ thanh toán.`,
         'success'
       );
     } catch (err) {
       setActionError(err.message);
       if (err.status === 409) {
-        loadBillableTables();
-        loadSelectedDetails();
+        triggerRefresh();
       }
     }
-  };
+  });
 
   // UC-13: Ghi nhận thanh toán (POST /api/invoices/{id}/pay)
-  const handlePayInvoice = async (e) => {
+  const handlePayInvoice = (e) => run(async () => {
     e.preventDefault();
     if (!invoice) return;
     setActionError('');
@@ -147,32 +139,24 @@ export function BillingPage() {
         amount,
       });
       const paidTableCode = selectedTable?.code || `#${paidResult.table_id}`;
-      setSessionPaidReceipts((prev) => [
-        { tableCode: paidTableCode, invoice: paidResult, order },
-        ...prev,
-      ]);
-      setReceiptModalData({
-        order,
-        invoice: paidResult,
-        tableCode: paidTableCode,
-      });
-      setInvoice(null);
-      setOrder(null);
-      setPaidAmountInput('');
-      await loadBillableTables();
+      const entry = { tableCode: paidTableCode, invoice: paidResult };
+      const receipts = [entry, ...sessionPaidReceipts].slice(0, 20);
+      setSessionPaidReceipts(receipts);
+      try { sessionStorage.setItem(receiptKey, JSON.stringify(receipts)); } catch { /* quota */ }
+      setReceiptModalData(entry);
+      setDetail(null);
       triggerRefresh();
       showToast(
-        `Thanh toán thành công ${paidResult.invoice_code}! Bàn ${paidTableCode} chuyển sang Đang dọn (UC-13 / QT-08).`,
+        `Thanh toán thành công ${paidResult.invoice_code}! Bàn ${paidTableCode} chuyển sang Đang dọn.`,
         'success'
       );
     } catch (err) {
       setActionError(err.message);
       if (err.status === 409) {
-        loadBillableTables();
-        loadSelectedDetails();
+        triggerRefresh();
       }
     }
-  };
+  });
 
   const blockingItems = (order?.items || []).filter(
     (i) => ![ITEM_STATUS.SERVED, ITEM_STATUS.CANCELLED].includes(i.status)
@@ -185,23 +169,20 @@ export function BillingPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-12</span>
-            <span className="uc-tag">UC-13</span>
-            Kiểm Tra Đơn, Lập Hóa Đơn & Thanh Toán
+
+            Thu ngân
           </h1>
-          <p className="page-subtitle">
-            Quy tắc QT-06 & QT-08: Chỉ lập hóa đơn khi mọi món đã Đã phục vụ/Đã hủy; thu khớp tổng
-            hóa đơn và chuyển bàn sang Đang dọn.
-          </p>
+          <p className="page-subtitle">Chỉ lập hóa đơn khi mọi món đã được phục vụ hoặc hủy. Thu đúng số tiền sau giảm giá.</p>
         </div>
       </div>
 
+      {readError && <div className="alert alert-error">{readError}</div>}
       <div className="split-grid" style={{ gridTemplateColumns: '330px 1fr' }}>
         {/* CỘT TRÁI: DANH SÁCH BÀN */}
         <div style={{ display: 'grid', gap: '1rem' }}>
           <div className="card">
             <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.98rem' }}>
-              Bàn Đang Phục Vụ & Chờ Thanh Toán ({billableTables.length})
+              Bàn cần kiểm tra ({billableTables.length})
             </h3>
             {billableTables.length === 0 ? (
               <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
@@ -213,6 +194,7 @@ export function BillingPage() {
                   <button
                     key={t.id}
                     type="button"
+                    aria-pressed={selectedTableId === t.id}
                     onClick={() => handleSelectTable(t.id)}
                     style={{
                       textAlign: 'left',
@@ -246,7 +228,7 @@ export function BillingPage() {
 
           <div className="card">
             <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.95rem' }}>
-              Hóa Đơn Đã Xuất Trong Phiên ({sessionPaidReceipts.length})
+              Hóa đơn vừa thu ({sessionPaidReceipts.length})
             </h3>
             {sessionPaidReceipts.length === 0 ? (
               <div style={{ fontSize: '0.83rem', color: '#64748b' }}>
@@ -297,7 +279,7 @@ export function BillingPage() {
             <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#64748b' }}>
               <Receipt size={32} />
               <p style={{ marginTop: 8 }}>
-                Chọn một bàn bên trái để kiểm tra đơn, lập hóa đơn (UC-12) và thanh toán (UC-13).
+                Chọn bàn trong danh sách để kiểm tra đơn, lập hóa đơn và thanh toán.
               </p>
             </div>
           ) : (
@@ -334,7 +316,7 @@ export function BillingPage() {
                     })
                   }
                 >
-                  <FileText size={15} /> Xem / In phiếu tạm tính (UC-12 – 3a)
+                  <FileText size={15} /> Xem / In phiếu tạm tính
                 </button>
               </div>
 
@@ -349,10 +331,10 @@ export function BillingPage() {
                 <div className="alert alert-warning">
                   <AlertCircle size={18} style={{ flexShrink: 0 }} />
                   <div>
-                    <strong>Cảnh báo (QT-06 / UC-12 Ngoại lệ 4a):</strong> Đơn còn{' '}
+                    <strong>Cảnh báo:</strong> Đơn còn{' '}
                     <strong>{blockingItems.length} dòng món</strong> chưa ở trạng thái{' '}
                     <em>Đã phục vụ</em> hoặc <em>Đã hủy</em> (
-                    {blockingItems.map((b) => `${b.name} [${b.status}]`).join(', ')}). Phục vụ cần
+                    {blockingItems.map((b) => `${b.name} [${ITEM_STATUS_LABELS[b.status]}]`).join(', ')}). Phục vụ cần
                     xác nhận phục vụ hoặc hủy hợp lệ trước khi lập hóa đơn.
                   </div>
                 </div>
@@ -365,7 +347,7 @@ export function BillingPage() {
                       <th>Lượt</th>
                       <th>Tên món</th>
                       <th>SL</th>
-                      <th>Đơn giá chốt (QT-07)</th>
+                      <th>Đơn giá chốt</th>
                       <th>Trạng thái</th>
                       <th style={{ textAlign: 'right' }}>Thành tiền tính HĐ</th>
                     </tr>
@@ -412,7 +394,7 @@ export function BillingPage() {
                   }}
                 >
                   <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.98rem' }}>
-                    Bước 1: Lập Hóa Đơn (UC-12)
+                    Bước 1 · Lập hóa đơn
                   </h3>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -425,7 +407,7 @@ export function BillingPage() {
                     <input
                       type="number"
                       className="input"
-                      disabled={Boolean(invoice)}
+                      min="0" max={previewSubtotal} disabled={Boolean(invoice)}
                       value={invoice ? invoice.discount_amount : discountInput}
                       onChange={(e) => setDiscountInput(e.target.value)}
                     />
@@ -452,7 +434,7 @@ export function BillingPage() {
                     </div>
                   ) : (
                     <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                      <Receipt size={16} /> Lập hóa đơn (UC-12)
+                      <Receipt size={16} /> Lập hóa đơn
                     </button>
                   )}
                 </form>
@@ -469,13 +451,13 @@ export function BillingPage() {
                   }}
                 >
                   <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.98rem' }}>
-                    Bước 2: Ghi Nhận Thanh Toán (UC-13)
+                    Bước 2 · Xác nhận thanh toán
                   </h3>
 
                   {!invoice ? (
                     <div style={{ fontSize: '0.84rem', color: '#64748b' }}>
-                      Thực hiện <strong>Bước 1: Lập hóa đơn (UC-12)</strong> trước để chuyển bàn
-                      sang <em>Chờ thanh toán (WAITING_PAYMENT)</em>.
+                      Thực hiện <strong>Bước 1: Lập hóa đơn</strong> trước để chuyển bàn
+                      sang <em>Chờ thanh toán</em>.
                     </div>
                   ) : (
                     <>
@@ -494,23 +476,23 @@ export function BillingPage() {
                           onChange={(e) => setPaymentMethod(e.target.value)}
                         >
                           <option value={PAYMENT_METHODS.CASH}>
-                            {PAYMENT_METHOD_LABELS[PAYMENT_METHODS.CASH]} (CASH)
+                            {PAYMENT_METHOD_LABELS[PAYMENT_METHODS.CASH]}
                           </option>
                           <option value={PAYMENT_METHODS.TRANSFER}>
-                            {PAYMENT_METHOD_LABELS[PAYMENT_METHODS.TRANSFER]} (TRANSFER — xác nhận thủ công)
+                            {PAYMENT_METHOD_LABELS[PAYMENT_METHODS.TRANSFER]}
                           </option>
                         </select>
                       </div>
 
                       <div className="form-group">
                         <label className="form-label">
-                          Số tiền thực thu (QT-08: phải bằng {formatCurrency(invoice.total_amount)}) *
+                          Số tiền thực thu (phải bằng {formatCurrency(invoice.total_amount)}) *
                         </label>
                         <div style={{ display: 'flex', gap: 6 }}>
                           <input
                             type="number"
                             className="input"
-                            value={paidAmountInput}
+                            required min="0" value={paidAmountInput}
                             onChange={(e) => setPaidAmountInput(e.target.value)}
                           />
                           <button
@@ -523,13 +505,16 @@ export function BillingPage() {
                         </div>
                       </div>
 
+                      {paymentMethod === PAYMENT_METHODS.TRANSFER && (
+                        <p className="alert alert-warning">Kiểm tra tiền đã vào tài khoản nhà hàng và khớp số phải thu trước khi xác nhận.</p>
+                      )}
                       <button
                         type="submit"
                         className="btn btn-green"
                         style={{ width: '100%' }}
                         disabled={invoice.status === INVOICE_STATUS.PAID}
                       >
-                        <CreditCard size={16} /> Xác nhận thanh toán & Xuất HĐ
+                        <CreditCard size={16} /> Xác nhận thanh toán
                       </button>
                     </>
                   )}

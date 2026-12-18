@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { usePoll, useAction } from '../context/Operations.jsx';
+import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import {
   MENU_CATEGORY,
@@ -10,7 +11,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 
 export function MenuAvailabilityPage() {
-  const { syncVersion, triggerRefresh } = useAuth();
+  const { triggerRefresh } = useAuth();
   const { showToast } = useToast();
 
   const [menu, setMenu] = useState([]);
@@ -18,36 +19,34 @@ export function MenuAvailabilityPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadMenu = useCallback(async () => {
+  const run = useAction();
+  const loadMenu = async (active) => {
     try {
       setErrorMsg('');
       const list = await apiClient.listMenu();
+      if (!active()) return;
       setMenu(list);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (active()) setErrorMsg(err.message);
     }
-  }, []);
+  };
+  usePoll(loadMenu, null);
 
-  useEffect(() => {
-    loadMenu();
-  }, [loadMenu, syncVersion]);
-
-  const handleToggle = async (item) => {
+  const handleToggle = (item) => run(async () => {
     try {
       const updated = await apiClient.setMenuAvailability(item.id, !item.is_available);
-      await loadMenu();
       triggerRefresh();
       showToast(
         updated.is_available
-          ? `Đã mở bán lại món "${updated.name}" (UC-11).`
-          : `Đã đánh dấu "${updated.name}" Tạm hết — khóa gọi mới theo QT-10 (UC-11).`,
+          ? `Đã mở bán lại món "${updated.name}".`
+          : `Đã đánh dấu "${updated.name}" Tạm hết — khóa gọi mới.`,
         updated.is_available ? 'success' : 'info'
       );
     } catch (err) {
       showToast(err.message, 'error');
-      loadMenu();
+      triggerRefresh();
     }
-  };
+  });
 
   const filtered = menu.filter((m) => {
     if (categoryFilter !== 'ALL' && m.category !== categoryFilter) return false;
@@ -63,12 +62,9 @@ export function MenuAvailabilityPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            <span className="uc-tag">UC-11</span> Báo Tạm Hết / Mở Bán Món
+            Tình trạng thực đơn
           </h1>
-          <p className="page-subtitle">
-            PATCH <code>/api/menu/{'{id}'}/availability</code> • Quy tắc QT-10: Món tạm hết vẫn
-            hiển thị để tra cứu nhưng bị khóa thêm vào đơn mới.
-          </p>
+          <p className="page-subtitle">Món tạm hết vẫn nằm trong đơn đã gọi. Mở bán lại để nhận lượt gọi mới.</p>
         </div>
       </div>
 

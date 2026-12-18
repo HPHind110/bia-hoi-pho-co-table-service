@@ -1,0 +1,4 @@
+S1 PASS | T1-01 | 409 blocked | cancel audit | 80000 - 10000 = 70000 | wrong amount 409 | 1 payment | AVAILABLE
+S2 PASS | T1-02 -> T1-04 -> T1-03 | 4 guests | batches 1,2 | ordered 35000 | MERGED | transfer + merge audit
+S3 PASS | existing rows unchanged | new order 409 | reopened
+S4 PASS | wrong login 401 | wrong role 403 | live lock 403 | logout -> old token 401
